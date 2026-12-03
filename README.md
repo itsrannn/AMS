@@ -43,7 +43,7 @@ For the October example, the previous preset yields 24 June – 24 October 2027 
 - **Shutdowns** are separate from blackout allocation. The new-period default of 30 inclusive days is an editable example. Overlapping periods count once. The planner separately reports declared calendar days, days inside the window and otherwise operating days affected.
 - **Proposed** applies eligible proposed, submitted and confirmed records for internal planning. **Confirmed** applies only blackout and shutdown records marked confirmed by SGS. Both scenarios include the documented schedule, holidays and other closures. Registers retain individual approval status in both views.
 - **Calendar display priority** is outside window → applicable shutdown → additional closure → closed holiday → valid blackout → regular non-operating day → operating holiday → potential UNA day. Holidays carry a red underline when another category takes priority. The window breakdown follows the single displayed category. An operating holiday can still be a potential audit day. A tooltip shows operating status, notes and inclusion.
-- **Sample result** with 67 normally operating days, three proposed eligible blackouts, and 22 operating days affected by the 1–30 June shutdown gives 42 potential days in the proposed scenario and 67 in the confirmed scenario.
+- **Sample result** with 67 normally operating days, three proposed eligible blackouts, and the bundled Tanggalans.id 2027 calendar (18 national holidays and 8 collective leave dates), and the 1–30 June shutdown gives 41 potential days in the proposed scenario and 65 in the confirmed scenario. New and existing plans receive the calendar automatically. Site-specific holiday overrides are preserved.
 
 ## Data, storage and privacy
 

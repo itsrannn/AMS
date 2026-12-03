@@ -51,7 +51,7 @@ it("imports quoted CSV with explicit holiday operation", () => {
     'date,name,reason,operating\r\n2027-06-02,"Test, sample","Test ""quoted""",true',
     demo(),
   );
-  expect(p.holidays[0]).toMatchObject({
+  expect(p.holidays.at(-1)).toMatchObject({
     name: "Test, sample",
     reason: 'Test "quoted"',
     operating: true,
@@ -65,7 +65,7 @@ it.each([
 ])("rejects invalid CSV atomically", (raw) => {
   const p = demo();
   expect(() => readHolidays(raw, p)).toThrow();
-  expect(p.holidays).toHaveLength(0);
+  expect(p.holidays).toHaveLength(26);
 });
 it("exports categories and escapes spreadsheet formula text", () => {
   const p = demo();
@@ -88,4 +88,16 @@ it("prepares the SGS working copy with Saturday first and separate exclusions", 
   expect(s).toContain("Blackout dates");
   expect(s).toContain("Planned shutdowns and non-operational dates");
   expect(s).toContain("Annual maintenance");
+});
+
+it("adds the shared calendar to old plans once and preserves local choices", () => {
+  const plan = demo();
+  delete plan.holidayCalendar;
+  plan.holidays = [{date:"2027-08-17", name:"Local shift", reason:"", operating:true}];
+  const restored = readBackup(JSON.stringify(plan));
+  expect(restored.holidays).toHaveLength(26);
+  expect(restored.holidays.find(h => h.date === "2027-08-17")?.operating).toBe(true);
+  restored.holidays.pop();
+  expect(readBackup(JSON.stringify(restored))).toEqual(restored);
+  expect(calculate(demo()).potential).toBe(41);
 });

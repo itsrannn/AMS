@@ -1,3 +1,4 @@
+import { holidays2027 } from "./holidays2027";
 import Papa from "papaparse";
 import { schema, isDate, type Plan } from "./model";
 import { calculate, type Metrics } from "./engine";
@@ -25,7 +26,13 @@ export function localAdapter(
   };
 }
 export function readBackup(raw: string) {
-  return schema.parse(JSON.parse(raw));
+  const plan = schema.parse(JSON.parse(raw));
+  if (!plan.holidayCalendar) {
+    const existing = new Set(plan.holidays.map(h => h.date));
+    plan.holidays.push(...holidays2027().filter(h => !existing.has(h.date)));
+    plan.holidayCalendar = "ID-2027";
+  }
+  return plan;
 }
 export function readHolidays(raw: string, p: Plan) {
   const parsed = Papa.parse<Record<string, string>>(

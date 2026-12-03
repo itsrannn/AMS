@@ -10,11 +10,13 @@ import {
 import { fresh, demo, estimate, type Plan, type Shutdown } from "./model";
 const oct = () => {
   const p = fresh("2026-10-24");
+  p.holidays = [];
   p.config.start = "2026-10-23";
   return p;
 };
 const nov = () => {
   const p = fresh("2026-11-24");
+  p.holidays = [];
   p.config.start = "2026-11-23";
   return p;
 };
@@ -185,11 +187,11 @@ describe("shutdowns, overlaps and scenarios", () => {
     const a = calculate(p),
       b = calculate(p, "confirmed");
     expect([a.normal, a.used, a.shutdownOperating, a.potential]).toEqual([
-      67, 3, 22, 41,
+      67, 3, 21, 40,
     ]);
-    expect([b.used, b.shutdownTotal, b.potential]).toEqual([1, 0, 65]);
+    expect([b.used, b.shutdownTotal, b.potential]).toEqual([1, 0, 63]);
     p.shutdowns[0].status = "confirmed";
-    expect(calculate(p, "confirmed").potential).toBe(43);
+    expect(calculate(p, "confirmed").potential).toBe(42);
   });
   it("recalculates duration and monthly metrics after configuration changes", () => {
     const p: Plan = nov();

@@ -1,3 +1,4 @@
+import { holidays2027 } from "./holidays2027";
 import { z } from "zod";
 import { addMonths, format, parseISO, isValid } from "date-fns";
 
@@ -62,6 +63,7 @@ const shutdown = z
 const unique = (v: string[]) => new Set(v).size === v.length;
 export const schema = z.object({
   version: z.literal(1),
+  holidayCalendar: z.literal("ID-2027").optional(),
   demo: z.boolean(),
   config,
   shifts: z.array(shift).length(7),
@@ -93,6 +95,7 @@ export const estimate = (c: Config) => key(addMonths(parseISO(c.end), 12));
 export function fresh(end = key(new Date())): Plan {
   return {
     version: 1,
+    holidayCalendar: "ID-2027",
     demo: false,
     lang: "en",
     theme: "light",
@@ -121,7 +124,7 @@ export function fresh(end = key(new Date())): Plan {
     })),
     blackouts: [],
     shutdowns: [],
-    holidays: [],
+    holidays: holidays2027(),
     off: [],
     submission: {
       location: "",

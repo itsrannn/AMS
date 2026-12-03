@@ -366,8 +366,8 @@ export function ExceptionDates() {
       </div>
       <p className="muted">
         {t(
-          "CSV columns (UTF-8). Use true or false for operating. Dates are site-entered.",
-          "Kolom CSV (UTF-8). Isi operating dengan true atau false. Tanggal dicatat oleh lokasi.",
+          "CSV columns (UTF-8). Use true or false for operating. The 2027 Indonesian calendar from Tanggalans.id is already included; production defaults to closed.",
+          "Kolom CSV (UTF-8). Isi operating dengan true atau false. Kalender Indonesia 2027 dari Tanggalans.id sudah terpasang. Produksi otomatis libur dan bisa diubah per tanggal.",
         )}
       </p>
       <code>date,name,reason,operating</code>
