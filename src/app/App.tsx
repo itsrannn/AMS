@@ -1,0 +1,561 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ShieldCheck,
+  LayoutDashboard,
+  CalendarDays,
+  ClipboardList,
+  ListChecks,
+  Files,
+  Settings as Gear,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronRight,
+  MonitorPlay,
+  Printer,
+  Menu,
+  Factory,
+  Moon,
+  Sun,
+  Globe2,
+  HardDrive,
+  Check,
+  Clock3,
+  CalendarMinus,
+  ChartColumn,
+  Maximize,
+  ArrowUpRight,
+  X,
+} from "lucide-react";
+import { parseISO } from "date-fns";
+import { Context, vocabulary, type Page, type Dialog } from "./context";
+import { calculate } from "../features/una-planning/engine";
+import {
+  schema,
+  demo,
+  fresh,
+  type Plan,
+  type Scenario,
+} from "../features/una-planning/model";
+import { localAdapter } from "../features/una-planning/data";
+import {
+  Calendar,
+  DateForm,
+  ExceptionDates,
+} from "../features/una-planning/Calendar";
+import {
+  Configuration,
+  Schedule,
+} from "../features/una-planning/Configuration";
+import {
+  Records,
+  ShutdownForm,
+  Submission,
+  SubmissionForm,
+} from "../features/una-planning/Records";
+import {
+  Insights,
+  MetricsCards,
+  ScenarioControl,
+  WindowHeader,
+} from "../features/una-planning/Overview";
+import { Settings } from "./Settings";
+import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
+const storage = () => localAdapter(window.localStorage);
+function route(): Page {
+  const path = location.hash.slice(1).replace(/^\//, "");
+  return path === "dashboard" || path === "settings" ? path : "planning";
+}
+function initial() {
+  try {
+    return { p: storage().load() || demo(), error: false };
+  } catch {
+    return { p: fresh(), error: true };
+  }
+}
+export function App() {
+  const [loaded] = useState(initial),
+    [p, setP] = useState(loaded.p),
+    [page, setPage] = useState<Page>(route),
+    [scenario, setScenario] = useState<Scenario>("proposed");
+  const [dialog, open] = useState<Dialog>(null),
+    [collapsed, collapse] = useState(false),
+    [drawer, setDrawer] = useState(false),
+    [present, setPresent] = useState(false);
+  const [tab, setTab] = useState<"calendar" | "analysis" | "submission">(
+      "calendar",
+    ),
+    [message, notify] = useState(""),
+    [storageError, setStorageError] = useState(loaded.error);
+  const [saved, setSaved] = useState(false);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const m = useMemo(() => calculate(p, scenario), [p, scenario]);
+  const conflicts = useMemo(() => calculate(p).invalid.size, [p]);
+  const t = (en: string, id: string) => (p.lang === "en" ? en : id);
+  const label = (v: string) => (vocabulary[v] ? t(...vocabulary[v]) : v);
+  const fmt = (
+    d: string,
+    opts: Intl.DateTimeFormatOptions = {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    },
+  ) =>
+    new Intl.DateTimeFormat(p.lang === "en" ? "en-GB" : "id-ID", opts).format(
+      parseISO(d),
+    );
+  const weekday = (n: number, short = false) =>
+    fmt("2024-01-" + String(7 + n).padStart(2, "0"), {
+      weekday: short ? "short" : "long",
+    });
+  function save(newPlan: Plan) {
+    if (!schema.safeParse(newPlan).success) {
+      notify(
+        t(
+          "Check the dates and field values. The official due date must follow the previous audit.",
+          "Periksa tanggal dan nilai isian. Jatuh tempo resmi harus setelah audit terakhir.",
+        ),
+      );
+      return false;
+    }
+    try {
+      storage().save(newPlan);
+      setP(newPlan);
+      setStorageError(false);
+      setSaved(true);
+      return true;
+    } catch {
+      setStorageError(true);
+      notify(
+        t(
+          "Storage failed. Export a backup and check browser storage.",
+          "Penyimpanan gagal. Ekspor cadangan dan periksa penyimpanan browser.",
+        ),
+      );
+      return false;
+    }
+  }
+  function clear() {
+    try {
+      storage().clear();
+      setP(fresh());
+      setStorageError(false);
+      setSaved(false);
+      notify(t("Local AMS data cleared", "Data lokal AMS dihapus"));
+    } catch {
+      setStorageError(true);
+    }
+  }
+  function go(next: Page) {
+    location.hash = "/" + next;
+    setPage(next);
+    setDrawer(false);
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    const fn = () => {
+      setPage(route());
+      setDrawer(false);
+    };
+    window.addEventListener("hashchange", fn);
+    return () => window.removeEventListener("hashchange", fn);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = p.theme;
+    document.documentElement.lang = p.lang;
+  }, [p.theme, p.lang]);
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => notify(""), 6000);
+    return () => clearTimeout(id);
+  }, [message]);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPresent(false);
+        setDrawer(false);
+      }
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  const title =
+    page === "planning"
+      ? t("UNA Planning", "Perencanaan UNA")
+      : page === "dashboard"
+        ? t("Dashboard", "Dasbor")
+        : t("Settings", "Pengaturan");
+  const dialogs = {
+    config: t("Audit configuration", "Konfigurasi audit"),
+    schedule: t("Operating schedule", "Jadwal operasi"),
+    shutdown: t("Add shutdown period", "Tambah periode shutdown"),
+    dates: t(
+      "Holidays and additional closures",
+      "Hari libur dan penutupan tambahan",
+    ),
+    submission: t("SGS arrival details", "Detail kedatangan SGS"),
+    blackouts: t("Add blackout dates", "Tambah tanggal blackout"),
+  };
+  const nav = (id: Page, Icon: typeof Gear, name: string) => (
+    <button
+      title={name}
+      aria-current={page === id ? "page" : undefined}
+      className={"nav " + (page === id ? "active" : "")}
+      onClick={() => go(id)}
+    >
+      <Icon />
+      <span>{name}</span>
+    </button>
+  );
+  return (
+    <Context.Provider
+      value={{
+        p,
+        save,
+        clear,
+        m,
+        t,
+        label,
+        fmt,
+        weekday,
+        present,
+        setPresent,
+        scenario,
+        setScenario,
+        open,
+        notify,
+        message,
+        go,
+      }}
+    >
+      <div
+        className={
+          "shell " +
+          (collapsed ? "collapsed " : "") +
+          (drawer ? "drawer " : "") +
+          (present ? "presentation" : "")
+        }
+      >
+        {drawer && (
+          <button
+            className="scrim"
+            aria-label={t("Close navigation", "Tutup navigasi")}
+            onClick={() => {
+              setDrawer(false);
+              mobileToggle.current?.focus();
+            }}
+          />
+        )}
+        <aside>
+          <div className="brand">
+            <div className="brand-icon">
+              <ShieldCheck size={26} />
+            </div>
+            <div>
+              <strong>AMS</strong>
+              <small>Audit Management System</small>
+            </div>
+          </div>
+          <div className="nav-group">{t("Workspace", "Ruang kerja")}</div>
+          {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
+          {nav("planning", CalendarDays, t("UNA Planning", "Perencanaan UNA"))}
+          <div className="nav-group">
+            {t("Audit management", "Manajemen audit")}
+          </div>
+          {(
+            [
+              [ClipboardList, t("Audit Findings", "Temuan Audit")],
+              [ListChecks, t("Corrective Actions", "Tindakan Korektif")],
+              [Files, t("Audit Reports", "Laporan Audit")],
+            ] as const
+          ).map(([Icon, name]) => (
+            <div
+              key={name}
+              className="nav future"
+              title={name + " · " + t("Coming soon", "Segera hadir")}
+            >
+              <Icon />
+              <span>
+                {name}
+                <small>{t("Coming soon", "Segera hadir")}</small>
+              </span>
+            </div>
+          ))}
+          <div className="nav-bottom">
+            {nav("settings", Gear, t("Settings", "Pengaturan"))}
+            <button
+              className="nav collapse"
+              onClick={() => collapse(!collapsed)}
+              aria-label={t("Toggle sidebar", "Ubah bilah sisi")}
+            >
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              <span>{t("Collapse sidebar", "Ciutkan menu")}</span>
+            </button>
+          </div>
+        </aside>
+        <main>
+          <header className="topbar">
+            <div className="breadcrumbs">
+              <button
+                ref={mobileToggle}
+                className="mobile-toggle icon"
+                onClick={() => setDrawer(!drawer)}
+                aria-label={t("Open navigation", "Buka navigasi")}
+              >
+                <Menu />
+              </button>
+              <Factory size={16} />
+              {t("Workspace", "Ruang kerja")}
+              <ChevronRight size={13} />
+              <strong>{title}</strong>
+            </div>
+            <div className="top-actions">
+              <button
+                className="lang"
+                aria-label={t(
+                  "Switch to Bahasa Indonesia",
+                  "Switch to English",
+                )}
+                onClick={() =>
+                  save({ ...p, lang: p.lang === "en" ? "id" : "en" })
+                }
+              >
+                <Globe2 size={15} />
+                {p.lang.toUpperCase()}
+              </button>
+              <button
+                className="icon"
+                aria-label={t("Toggle theme", "Ubah tema")}
+                onClick={() =>
+                  save({ ...p, theme: p.theme === "dark" ? "light" : "dark" })
+                }
+              >
+                {p.theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+              </button>
+            </div>
+          </header>
+          <div className="content">
+            <div className="page-title">
+              <div>
+                <div className="eyebrow">
+                  <span />
+                  {page === "settings"
+                    ? t("Workspace", "Ruang kerja")
+                    : t("Audit workspace", "Ruang kerja audit")}
+                </div>
+                <h1>{title}</h1>
+                <p>
+                  {page === "planning"
+                    ? t(
+                        "Unannounced audit scheduling and site readiness.",
+                        "Penjadwalan audit tanpa pemberitahuan dan kesiapan lokasi.",
+                      )
+                    : page === "dashboard"
+                      ? t(
+                          "Audit cycle overview and planning indicators.",
+                          "Ikhtisar siklus audit dan indikator perencanaan.",
+                        )
+                      : t(
+                          "Manage display preferences and local planning data.",
+                          "Kelola preferensi tampilan dan data perencanaan lokal.",
+                        )}
+                </p>
+              </div>
+              {page !== "settings" && (
+                <div className="inline edit">
+                  <button onClick={() => window.print()}>
+                    <Printer size={15} />
+                    {t("Print", "Cetak")}
+                  </button>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setPresent(true);
+                      go("planning");
+                      setTab("calendar");
+                    }}
+                  >
+                    <MonitorPlay size={16} />
+                    {t("Present", "Presentasi")}
+                  </button>
+                </div>
+              )}
+            </div>
+            {storageError && (
+              <Notice>
+                {t(
+                  "Local storage needs attention. Existing data may be unavailable or invalid. Use Settings to restore a backup.",
+                  "Penyimpanan lokal perlu diperiksa. Data mungkin tidak tersedia atau tidak valid. Pulihkan cadangan di Pengaturan.",
+                )}
+              </Notice>
+            )}
+            {page === "settings" ? (
+              <Settings />
+            ) : (
+              <>
+                <WindowHeader />
+                <div className="section-heading">
+                  <div>
+                    <h2>{t("Planning overview", "Ikhtisar perencanaan")}</h2>
+                    <Badge value={p.config.status} />
+                  </div>
+                  <ScenarioControl />
+                  <span className="print-only">{label(scenario)}</span>
+                </div>
+                <MetricsCards />
+                {conflicts > 0 && (
+                  <Notice>
+                    {conflicts}{" "}
+                    {t(
+                      "blackout selection(s) need review after configuration changes. See Blackout dates.",
+                      "pilihan blackout perlu ditinjau setelah perubahan konfigurasi. Lihat Tanggal blackout.",
+                    )}
+                  </Notice>
+                )}
+                {page === "dashboard" ? (
+                  <>
+                    <Insights />
+                    <div className="actions">
+                      <button onClick={() => go("planning")}>
+                        {t(
+                          "Open planning calendar",
+                          "Buka kalender perencanaan",
+                        )}
+                        <ArrowUpRight size={15} />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="tabs edit">
+                      {(
+                        [
+                          [
+                            "calendar",
+                            CalendarDays,
+                            t(
+                              "Calendar & exclusions",
+                              "Kalender & pengecualian",
+                            ),
+                          ],
+                          [
+                            "analysis",
+                            ChartColumn,
+                            t("Cycle analysis", "Analisis siklus"),
+                          ],
+                          [
+                            "submission",
+                            ClipboardList,
+                            t("SGS submission", "Pengajuan SGS"),
+                          ],
+                        ] as const
+                      ).map(([id, Icon, name]) => (
+                        <button
+                          key={id}
+                          aria-pressed={tab === id}
+                          onClick={() => setTab(id)}
+                        >
+                          <Icon size={16} />
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      className={
+                        tab === "calendar" ? "tab-content" : "print-section"
+                      }
+                    >
+                      <Calendar />
+                      <div className="tools-row edit">
+                        <button onClick={() => open("schedule")}>
+                          <Clock3 size={15} />
+                          {dialogs.schedule}
+                        </button>
+                        <button onClick={() => open("dates")}>
+                          <CalendarMinus size={15} />
+                          {dialogs.dates}
+                        </button>
+                      </div>
+                      <Records />
+                    </div>
+                    {tab === "analysis" && <Insights />}
+                    {tab === "submission" && (
+                      <>
+                        <div className="tools-row edit">
+                          {(
+                            [
+                              "schedule",
+                              "blackouts",
+                              "shutdown",
+                              "dates",
+                            ] as const
+                          ).map((d) => (
+                            <button key={d} onClick={() => open(d)}>
+                              {dialogs[d]}
+                            </button>
+                          ))}
+                        </div>
+                        <Submission />
+                      </>
+                    )}
+                  </>
+                )}
+                <Disclaimer />
+              </>
+            )}
+            <footer>
+              <span>
+                <HardDrive size={14} />
+                {t("Browser-local workspace", "Ruang kerja lokal browser")}
+              </span>
+              {saved && (
+                <span>
+                  <Check size={13} />
+                  {t("Changes saved", "Perubahan tersimpan")}
+                </span>
+              )}
+            </footer>
+          </div>
+        </main>
+        {present && (
+          <button className="exit-present" onClick={() => setPresent(false)}>
+            <Maximize size={15} />
+            {t("Exit presentation", "Akhiri presentasi")}
+          </button>
+        )}
+        {dialog && (
+          <Modal title={dialogs[dialog]} close={() => open(null)}>
+            {dialog === "config" ? (
+              <Configuration />
+            ) : dialog === "schedule" ? (
+              <Schedule />
+            ) : dialog === "shutdown" ? (
+              <ShutdownForm close={() => open(null)} />
+            ) : dialog === "dates" ? (
+              <ExceptionDates />
+            ) : dialog === "blackouts" ? (
+              <DateForm
+                mode="blackout"
+                initial={m.w.start}
+                close={() => open(null)}
+              />
+            ) : (
+              <SubmissionForm />
+            )}
+          </Modal>
+        )}
+        {message && (
+          <div role="status" className="toast">
+            {message}
+            <button
+              className="icon"
+              onClick={() => notify("")}
+              aria-label={t("Dismiss", "Tutup")}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+    </Context.Provider>
+  );
+}
