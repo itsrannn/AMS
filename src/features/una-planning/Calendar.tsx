@@ -208,7 +208,10 @@ export function DateForm({
     </form>
   );
 }
+import { useAuditStore } from "../internal-audit/session";
 export function Calendar() {
+  const internal = useAuditStore();
+  const schedules = internal?.rows.filter((r) => r.kind === "group") || [];
   const { m, t, fmt, weekday, label, present, scenario } = useApp();
   const [mode, setMode] = useState<Mode>("blackout");
   const [pick, setPick] = useState<{ start: string; end?: string } | null>(
@@ -266,6 +269,7 @@ export function Calendar() {
                 ))}
                 {dates(key(first), key(end)).map((d) => {
                   const r = m.classify(d);
+                  const scheduled = schedules.filter((g) => g.v.date === d);
                   const desc = [
                     fmt(d, { dateStyle: "full" }),
                     label(r.kind),
@@ -275,6 +279,7 @@ export function Calendar() {
                       ? t("Operating", "Beroperasi")
                       : t("Non-operating", "Nonoperasional"),
                     r.note,
+                    ...scheduled.map((g) => g.v.name),
                     r.potential
                       ? t("Included in potential UNA", "Termasuk potensi UNA")
                       : t("Excluded from potential UNA", "Di luar potensi UNA"),
@@ -298,6 +303,7 @@ export function Calendar() {
                       }}
                     >
                       {Number(d.slice(-2))}
+                      {scheduled.length > 0 ? " •" : ""}
                     </button>
                   );
                 })}
@@ -306,6 +312,20 @@ export function Calendar() {
           );
         })}
       </div>
+      {schedules.length > 0 && (
+        <details className="panel-pad">
+          <summary>
+            {t("Internal audit schedule", "Jadwal audit internal")}
+          </summary>
+          {[...schedules]
+            .sort((a, b) => a.v.date.localeCompare(b.v.date))
+            .map((g) => (
+              <p key={g.id}>
+                {g.v.date} · {g.v.start}–{g.v.end} · {g.v.name}
+              </p>
+            ))}
+        </details>
+      )}
       <div className="legend">
         {kinds.map((k) => (
           <span key={k}>

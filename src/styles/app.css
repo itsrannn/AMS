@@ -1439,3 +1439,51 @@ pre {
     display: none;
   }
 }
+.ia-nav,
+.ia-kpis,
+.ia-file,
+.ia-bar {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ia-nav > button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.ia-kpis .kpi {
+  flex: 1 1 125px;
+}
+.ia-file {
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+.ia-file small {
+  color: var(--muted);
+}
+.ia-preview {
+  width: 100%;
+  height: 65vh;
+  border: 0;
+}
+.ia-check {
+  display: block;
+  margin: 0.45rem 0;
+}
+.ia-bar span {
+  min-width: 110px;
+}
+.ia-bar progress {
+  accent-color: var(--orange);
+}
+.ia-nav summary,
+details summary {
+  cursor: pointer;
+}
+.panel-pad h3 {
+  font-weight: 650;
+}
+.field select[multiple] {
+  min-height: 75px;
+}

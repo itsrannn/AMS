@@ -127,3 +127,7 @@ Staging uses a separate build base and storage key, `ams.staging.una.v1`. Only b
 Under **Configure audit**, choose the intended execution year and due date calculation method. New records default to certificate expiry minus 12 calendar months. Enter expiry to calculate the first window. Offsets of 24 or 0 months are also available. Surveillance uses the previous audit end plus 12 months. Manual uses the entered official date. Confirmation is a separate user decision. The current SGS preset subtracts 6 and 3 months from the computed due date. The historical scheduling preset continues to use the previous audit end. The execution year can differ from the due year. Review year and prior-audit warnings before using the results.
 
 Old backups open in surveillance mode and retain any previously entered official override until explicitly replaced. Date changes keep exception records available for review. Cycle analysis compares all available methods without changing the active plan.
+
+## Internal Audit (staging)
+
+Open **Internal Audit** in the staging sidebar. Create a local administrator vault, then select **Program audit → Muat simulasi 8 grup**. Choose **Monitoring** for live totals and **Dokumen & laporan** to preview, download, sign or finalize a program. The development vault is encrypted and intended for synthetic test records. See the [mapping, architecture, setup and release checklist](docs/internal-audit/implementation.md), [dashboard preview](docs/internal-audit/monitoring.png) and [generated synthetic report](docs/internal-audit/simulasi.pdf).

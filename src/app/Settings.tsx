@@ -160,15 +160,15 @@ export function Settings() {
                 if (
                   confirm(
                     t(
-                      "Clear all AMS data from this browser, including preferences?",
-                      "Hapus seluruh data AMS dari browser ini, termasuk preferensi?",
+                      "Clear UNA planning data from this browser, including preferences?",
+                      "Hapus data perencanaan UNA dari browser ini, termasuk preferensi?",
                     ),
                   )
                 )
                   clear();
               }}
             >
-              {t("Clear all AMS data", "Hapus semua data AMS")}
+              {t("Clear UNA planning data", "Hapus data perencanaan UNA")}
             </button>
           </div>
         </div>

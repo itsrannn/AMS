@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   ShieldCheck,
   LayoutDashboard,
   CalendarDays,
   ClipboardList,
-  ListChecks,
-  Files,
   Settings as Gear,
   PanelLeftClose,
   PanelLeftOpen,
@@ -60,9 +58,12 @@ import {
 } from "../features/una-planning/Overview";
 import { Settings } from "./Settings";
 import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
+const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const storage = () => localAdapter(window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
+  if (path === "internal" && import.meta.env.MODE === "staging")
+    return "internal";
   return path === "dashboard" || path === "settings" ? path : "planning";
 }
 function initial() {
@@ -179,11 +180,13 @@ export function App() {
     return () => window.removeEventListener("keydown", esc);
   }, []);
   const title =
-    page === "planning"
-      ? t("UNA Planning", "Perencanaan UNA")
-      : page === "dashboard"
-        ? t("Dashboard", "Dasbor")
-        : t("Settings", "Pengaturan");
+    page === "internal"
+      ? t("Internal Audit", "Audit Internal")
+      : page === "planning"
+        ? t("UNA Planning", "Perencanaan UNA")
+        : page === "dashboard"
+          ? t("Dashboard", "Dasbor")
+          : t("Settings", "Pengaturan");
   const dialogs = {
     config: t("Audit configuration", "Konfigurasi audit"),
     schedule: t("Operating schedule", "Jadwal operasi"),
@@ -261,25 +264,31 @@ export function App() {
           <div className="nav-group">
             {t("Audit management", "Manajemen audit")}
           </div>
-          {(
-            [
-              [ClipboardList, t("Audit Findings", "Temuan Audit")],
-              [ListChecks, t("Corrective Actions", "Tindakan Korektif")],
-              [Files, t("Audit Reports", "Laporan Audit")],
-            ] as const
-          ).map(([Icon, name]) => (
-            <div
-              key={name}
-              className="nav future"
-              title={name + " · " + t("Coming soon", "Segera hadir")}
-            >
-              <Icon />
-              <span>
-                {name}
-                <small>{t("Coming soon", "Segera hadir")}</small>
-              </span>
-            </div>
-          ))}
+          {import.meta.env.MODE === "staging"
+            ? nav(
+                "internal",
+                ClipboardList,
+                t("Internal Audit", "Audit Internal"),
+              )
+            : (
+                [
+                  [ClipboardList, t("Audit Findings", "Temuan Audit")],
+                  [ClipboardList, t("Corrective Actions", "Tindakan Korektif")],
+                  [ClipboardList, t("Audit Reports", "Laporan Audit")],
+                ] as const
+              ).map(([Icon, name]) => (
+                <div
+                  key={name}
+                  className="nav future"
+                  title={name + " · " + t("Coming soon", "Segera hadir")}
+                >
+                  <Icon />
+                  <span>
+                    {name}
+                    <small>{t("Coming soon", "Segera hadir")}</small>
+                  </span>
+                </div>
+              ))}
           <div className="nav-bottom">
             {nav("settings", Gear, t("Settings", "Pengaturan"))}
             <button
@@ -347,23 +356,28 @@ export function App() {
                 </div>
                 <h1>{title}</h1>
                 <p>
-                  {page === "planning"
+                  {page === "internal"
                     ? t(
-                        "Unannounced audit scheduling and site readiness.",
-                        "Penjadwalan audit tanpa pemberitahuan dan kesiapan lokasi.",
+                        "Programs, findings and audit reports.",
+                        "Program, temuan, dan laporan audit.",
                       )
-                    : page === "dashboard"
+                    : page === "planning"
                       ? t(
-                          "Audit cycle overview and planning indicators.",
-                          "Ikhtisar siklus audit dan indikator perencanaan.",
+                          "Unannounced audit scheduling and site readiness.",
+                          "Penjadwalan audit tanpa pemberitahuan dan kesiapan lokasi.",
                         )
-                      : t(
-                          "Manage display preferences and local planning data.",
-                          "Kelola preferensi tampilan dan data perencanaan lokal.",
-                        )}
+                      : page === "dashboard"
+                        ? t(
+                            "Audit cycle overview and planning indicators.",
+                            "Ikhtisar siklus audit dan indikator perencanaan.",
+                          )
+                        : t(
+                            "Manage display preferences and local planning data.",
+                            "Kelola preferensi tampilan dan data perencanaan lokal.",
+                          )}
                 </p>
               </div>
-              {page !== "settings" && (
+              {page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -391,7 +405,11 @@ export function App() {
                 )}
               </Notice>
             )}
-            {page === "settings" ? (
+            {page === "internal" ? (
+              <Suspense fallback={<p>Loading…</p>}>
+                <Internal />
+              </Suspense>
+            ) : page === "settings" ? (
               <Settings />
             ) : !m.w.due ? (
               <section className="panel panel-pad">

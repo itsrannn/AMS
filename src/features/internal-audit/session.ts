@@ -1,0 +1,60 @@
+import { useSyncExternalStore } from "react";
+import type { Store } from "./model";
+let data: Store | null = null,
+  write: ((s: Store) => Promise<void>) | null = null,
+  pending = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+function resetTimer() {
+  clearTimeout(timer);
+  timer = setTimeout(lock, 15 * 60 * 1000);
+}
+const listeners = new Set<() => void>();
+function publish(next: Store | null) {
+  data = next;
+  listeners.forEach((f) => f());
+}
+export const useAuditStore = () =>
+  useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    () => data,
+  );
+export function begin(s: Store, save: (s: Store) => Promise<void>) {
+  write = save;
+  publish(s);
+  resetTimer();
+  window.addEventListener("pointerdown", resetTimer);
+  window.addEventListener("keydown", resetTimer);
+}
+export function lock() {
+  clearTimeout(timer);
+  window.removeEventListener("pointerdown", resetTimer);
+  window.removeEventListener("keydown", resetTimer);
+  write = null;
+  publish(null);
+}
+export async function commit(previous: Store, next: Store, action: string) {
+  const writer = write;
+  if (!writer || previous !== data || pending)
+    throw Error(
+      "Data berubah atau sedang disimpan. Muat ulang sebelum menyimpan.",
+    );
+  pending = true;
+  try {
+    const value = {
+      ...next,
+      logs: [
+        ...next.logs,
+        { at: new Date().toISOString(), actor: "Administrator", action },
+      ],
+    };
+    await writer(value);
+    if (write === writer) publish(value);
+  } finally {
+    pending = false;
+  }
+}

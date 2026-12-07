@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Plan, Scenario } from "../features/una-planning/model";
 import type { Metrics } from "../features/una-planning/engine";
-export type Page = "dashboard" | "planning" | "settings";
+export type Page = "internal" | "dashboard" | "planning" | "settings";
 export type Dialog =
   | "config"
   | "schedule"
