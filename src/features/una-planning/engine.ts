@@ -22,17 +22,33 @@ export const endOfDuration = (a: string, n: number) =>
   key(addDays(parseISO(a), n - 1));
 export const dates = (a: string, b: string) =>
   eachDayOfInterval({ start: parseISO(a), end: parseISO(b) }).map(key);
+export function dueDate(c: Config) {
+  if (c.method === "certificate")
+    return c.expiry ? key(subMonths(parseISO(c.expiry), c.offset)) : "";
+  if (c.method === "manual" || (c.legacyOverride && c.official))
+    return c.official;
+  return c.end ? estimate(c) : "";
+}
 export function windowFor(c: Config, rule = c.rule) {
-  const due = c.official || estimate(c);
+  const due = dueDate(c);
+  if (!due || !c.end)
+    return {
+      due: "",
+      start: "",
+      end: "",
+      yearConflict: false,
+      beforeAudit: false,
+    };
   const [start, end] =
     rule === "current"
       ? [subMonths(parseISO(due), 6), subMonths(parseISO(due), 3)]
       : [addMonths(parseISO(c.end), 8), addMonths(parseISO(c.end), 12)];
-  const requiredYear = parseISO(c.end).getFullYear() + 1;
+  const requiredYear = c.intendedYear ?? parseISO(c.end).getFullYear() + 1;
   return {
     start: key(start),
     end: key(end),
     due,
+    beforeAudit: key(start) < c.end,
     yearConflict:
       start.getFullYear() !== requiredYear ||
       end.getFullYear() !== requiredYear,
@@ -128,7 +144,7 @@ export function calculate(p: Plan, view: Scenario = "proposed") {
       .join(" · ");
     return { ...i, date: d, kind, potential, note };
   }
-  const rows = dates(w.start, w.end).map(classify);
+  const rows = w.start ? dates(w.start, w.end).map(classify) : [];
   const counts = Object.fromEntries(kinds.map((k) => [k, 0])) as Record<
     Kind,
     number

@@ -1,0 +1,73 @@
+name: Verify and publish AMS staging
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/staging' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm run lint && npm test
+      - run: npm run build && node scripts/check-build.mjs production
+      - run: npm run build -- --mode staging && node scripts/check-build.mjs staging
+      - name: Verify staging in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ams-ui"
+          "$RUNNER_TEMP/ams-ui/bin/pip" install playwright==1.56.0
+          "$RUNNER_TEMP/ams-ui/bin/python" scripts/check-staging-ui.py
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: staging-site
+          path: dist/
+  publish:
+    needs: verify
+    if: github.repository == 'itsrannn/AMS' && github.ref == 'refs/heads/staging' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: ams-staging-publish
+      cancel-in-progress: false
+    steps:
+      - name: Check staging publisher configuration
+        env:
+          STAGING_TOKEN: ${{ secrets.AMS_STAGING_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$STAGING_TOKEN" ]; then
+            echo "::error::Set AMS_STAGING_PUBLISH_TOKEN in the AMS staging environment. See README (Staging hosting)."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          repository: itsrannn/AMS-staging
+          ref: main
+          path: host
+          token: ${{ secrets.AMS_STAGING_PUBLISH_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-site
+          path: site
+      - name: Publish verified static assets to the staging host
+        working-directory: host
+        run: |
+          git rm -rf --ignore-unmatch .
+          cp -R ../site/. .
+          touch .nojekyll
+          git add .
+          git config user.name "AMS staging publisher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish staging build ${GITHUB_SHA}"
+            git push origin HEAD:main
+          fi

@@ -10,12 +10,14 @@ import {
 import { fresh, demo, estimate, type Plan, type Shutdown } from "./model";
 const oct = () => {
   const p = fresh("2026-10-24");
+  p.config.method = "surveillance";
   p.holidays = [];
   p.config.start = "2026-10-23";
   return p;
 };
 const nov = () => {
   const p = fresh("2026-11-24");
+  p.config.method = "surveillance";
   p.holidays = [];
   p.config.start = "2026-11-23";
   return p;
@@ -52,6 +54,7 @@ describe("SGS scheduling windows", () => {
   it("uses previous audit end for the historical rule", () => {
     const p = oct();
     p.config.rule = "previous";
+    p.config.method = "manual";
     p.config.official = "2027-12-31";
     const m = calculate(p);
     expect([m.w.start, m.w.end, m.total]).toEqual([
@@ -62,6 +65,7 @@ describe("SGS scheduling windows", () => {
   });
   it("uses an independent official reference", () => {
     const p = nov();
+    p.config.method = "manual";
     p.config.official = "2027-10-24";
     expect(estimate(p.config)).toBe("2027-11-24");
     expect(windowFor(p.config).start).toBe("2027-04-24");
@@ -69,13 +73,16 @@ describe("SGS scheduling windows", () => {
   it("clamps leap and month-end dates using calendar months", () => {
     const p = fresh("2024-02-29");
     expect(estimate(p.config)).toBe("2025-02-28");
+    p.config.method = "manual";
     p.config.official = "2024-08-31";
     expect(windowFor(p.config).start).toBe("2024-02-29");
+    p.config.method = "manual";
     p.config.official = "2025-08-31";
     expect(windowFor(p.config).start).toBe("2025-02-28");
   });
   it("reports cross-year windows without moving them", () => {
     const p = fresh("2026-02-10");
+    p.config.method = "surveillance";
     expect(windowFor(p.config)).toMatchObject({
       start: "2026-08-10",
       end: "2026-11-10",
@@ -125,6 +132,7 @@ describe("operating schedule and allocations", () => {
     const p = addBlackouts(nov(), ["2027-05-24"], "");
     p.shifts[1].on = false;
     expect(calculate(p).invalid.get("2027-05-24")).toBe("regular");
+    p.config.method = "manual";
     p.config.official = "2027-12-24";
     expect(calculate(p).invalid.get("2027-05-24")).toBe("outside");
     expect(p.blackouts).toHaveLength(1);

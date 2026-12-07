@@ -111,8 +111,8 @@ export function App() {
     if (!schema.safeParse(newPlan).success) {
       notify(
         t(
-          "Check the dates and field values. The official due date must follow the previous audit.",
-          "Periksa tanggal dan nilai isian. Jatuh tempo resmi harus setelah audit terakhir.",
+          "Check the dates and field values.",
+          "Periksa tanggal dan nilai isian.",
         ),
       );
       return false;
@@ -294,6 +294,9 @@ export function App() {
         </aside>
         <main>
           <header className="topbar">
+            {import.meta.env.MODE === "staging" && (
+              <strong className="stage-mark">STAGING</strong>
+            )}
             <div className="breadcrumbs">
               <button
                 ref={mobileToggle}
@@ -390,6 +393,18 @@ export function App() {
             )}
             {page === "settings" ? (
               <Settings />
+            ) : !m.w.due ? (
+              <section className="panel panel-pad">
+                <p>
+                  {t(
+                    "Enter the certificate expiry to calculate the audit window.",
+                    "Isi tanggal kedaluwarsa sertifikat untuk menghitung jendela audit.",
+                  )}
+                </p>
+                <button onClick={() => open("config")}>
+                  {t("Configure audit", "Konfigurasi audit")}
+                </button>
+              </section>
             ) : (
               <>
                 <WindowHeader />

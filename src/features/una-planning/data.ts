@@ -3,7 +3,10 @@ import Papa from "papaparse";
 import { schema, isDate, type Plan } from "./model";
 import { calculate, type Metrics } from "./engine";
 
-export const storageKey = "ams.una.v1";
+import { methodLabel, statusLabel } from "./dueLabels";
+export const keyForEnvironment = (staging: boolean) =>
+  staging ? "ams.staging.una.v1" : "ams.una.v1";
+export const storageKey = keyForEnvironment(import.meta.env.MODE === "staging");
 export interface PlanStorage {
   load(): Plan | null;
   save(p: Plan): void;
@@ -26,10 +29,13 @@ export function localAdapter(
   };
 }
 export function readBackup(raw: string) {
-  const plan = schema.parse(JSON.parse(raw));
+  const input = JSON.parse(raw);
+  const plan = schema.parse(input);
+  if (input.config.method === undefined)
+    plan.config.legacyOverride = !!plan.config.official;
   if (!plan.holidayCalendar) {
-    const existing = new Set(plan.holidays.map(h => h.date));
-    plan.holidays.push(...holidays2027().filter(h => !existing.has(h.date)));
+    const existing = new Set(plan.holidays.map((h) => h.date));
+    plan.holidays.push(...holidays2027().filter((h) => !existing.has(h.date)));
     plan.holidayCalendar = "ID-2027";
   }
   return plan;
@@ -85,6 +91,16 @@ export function detailsCsv(p: Plan) {
       "notes",
     ],
   ];
+  const t = (en: string, id: string) => (p.lang === "en" ? en : id);
+  lines.push([
+    "UNA",
+    a.w.start,
+    a.w.end,
+    methodLabel(p.config.method, t),
+    a.w.due,
+    statusLabel(p.config.confirmation, t),
+    t("Inclusive calendar days", "Hari kalender inklusif") + ": " + a.total,
+  ]);
   Object.entries(p.config).forEach(([k, v]) =>
     lines.push(["config", "", "", k, v, "", ""]),
   );
@@ -159,6 +175,17 @@ export function submissionText(
     lab("Site", "Lokasi", p.config.site),
     p.config.body + " · " + p.config.scheme,
     lab("Planning status", "Status rencana", status(p.config.status)),
+    lab(
+      "Calculation method",
+      "Metode perhitungan",
+      methodLabel(p.config.method, t),
+    ),
+    lab("Due date", "Jatuh tempo", m.w.due),
+    lab(
+      "Due date confirmation",
+      "Konfirmasi jatuh tempo",
+      statusLabel(p.config.confirmation, t),
+    ),
     lab("UNA window", "Jendela UNA", m.w.start + " – " + m.w.end),
     t(
       "Normal shifts and working days / nights",

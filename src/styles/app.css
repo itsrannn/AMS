@@ -1415,3 +1415,27 @@ pre {
     font-size: 14px;
   }
 }
+
+.stage-mark {
+  background: #ffddad;
+  color: #512800;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+}
+.selected-method {
+  background: var(--orange-soft);
+}
+@media (max-width: 600px) {
+  .topbar:has(.stage-mark) .breadcrumbs {
+    font-size: 0;
+    gap: 3px;
+  }
+  .topbar:has(.stage-mark) .breadcrumbs strong {
+    font-size: 12px;
+  }
+  .topbar:has(.stage-mark) .breadcrumbs > svg {
+    display: none;
+  }
+}

@@ -1,0 +1,45 @@
+import os, shutil, subprocess, time
+from playwright.sync_api import sync_playwright, expect
+server=subprocess.Popen(['node','node_modules/vite/bin/vite.js','preview','--mode','staging','--port','4191'],stdout=subprocess.DEVNULL)
+try:
+ from urllib.request import build_opener, ProxyHandler
+ opener=build_opener(ProxyHandler({}))
+ for attempt in range(50):
+  try:
+   opener.open('http://localhost:4191/AMS-staging/').close()
+   break
+  except OSError: time.sleep(.1)
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=os.environ.get('CHROME_BIN') or shutil.which('google-chrome'),args=['--no-sandbox'])
+  page=browser.new_page(viewport={'width':1440,'height':900})
+  errors=[]
+  page.on('pageerror',lambda e: errors.append(str(e)))
+  page.goto('http://localhost:4191/AMS-staging/')
+  page.evaluate("localStorage.setItem('ams.una.v1','production sentinel')")
+  expect(page.get_by_text('STAGING',exact=True)).to_be_visible()
+  page.get_by_role('button',name='Configure audit',exact=True).click()
+  page.get_by_label('Certificate expiry',exact=True).fill('2029-03-19')
+  page.get_by_role('button',name='Save changes',exact=True).click()
+  expect(page.locator('.window-copy h2')).to_contain_text('19 Sept')
+  expect(page.locator('.due strong')).to_have_text('19 Mar 2028')
+  page.get_by_role('button',name='Cycle analysis',exact=True).click()
+  expect(page.get_by_role('heading',name='Due date method comparison')).to_be_visible()
+  for width in [390,768,1440]:
+   page.set_viewport_size({'width':width,'height':900})
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+  page.reload()
+  expect(page.locator('.due strong')).to_have_text('19 Mar 2028')
+  assert page.evaluate("localStorage.getItem('ams.una.v1')")=='production sentinel'
+  assert page.evaluate("JSON.parse(localStorage.getItem('ams.staging.una.v1')).config.expiry")=='2029-03-19'
+  page.get_by_role('button',name='Configure audit',exact=True).click()
+  page.get_by_label('Calculation method').select_option('manual')
+  page.get_by_label('Official due date',exact=True).fill('2027-11-24')
+  page.get_by_role('button',name='Save changes',exact=True).click()
+  expect(page.locator('.due')).to_contain_text('Estimated')
+  expect(page.locator('.kpi strong').first).to_have_text('93')
+  page.get_by_role('button',name='Switch to Bahasa Indonesia').click()
+  expect(page.locator('.due')).to_contain_text('Estimasi')
+  assert not errors,errors
+  print("Desktop/tablet/mobile, EN/ID, manual and certificate date entry, preview, refresh and storage isolation passed")
+  browser.close()
+finally:server.terminate()

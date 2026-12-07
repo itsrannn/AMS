@@ -1,12 +1,19 @@
 import { useState } from "react";
 import { useApp } from "../../app/context";
 import { Field, Save, Notice } from "../../components/Common";
-import { auditTypes, estimate, isDate, type Config } from "./model";
+import { auditTypes, type Config } from "./model";
+import { DueFields } from "./DueDates";
 export function Configuration() {
   const { p, save, t, label, open } = useApp();
   const [c, set] = useState(p.config);
   const update = <K extends keyof Config>(k: K, v: Config[K]) =>
-    set({ ...c, [k]: v });
+    set({
+      ...c,
+      [k]: v,
+      ...(k === "end" && c.method === "surveillance"
+        ? { confirmation: "estimated" as const }
+        : {}),
+    });
   const text = (
     k: "site" | "body" | "scheme" | "cycle" | "start" | "end" | "official",
     en: string,
@@ -33,8 +40,7 @@ export function Configuration() {
     >
       {text("site", "Site / factory name", "Nama lokasi / pabrik")}
       {text("cycle", "Planning reference", "Referensi perencanaan")}
-      {text("body", "Certification body", "Lembaga sertifikasi")}
-      {text("scheme", "Certification scheme", "Skema sertifikasi")}
+      <DueFields c={c} set={set} />
       <Field name={t("Previous audit type", "Jenis audit terakhir")}>
         <select
           value={c.auditType}
@@ -61,15 +67,6 @@ export function Configuration() {
       </Field>
       {text("start", "Previous audit start", "Awal audit terakhir", "date")}
       {text("end", "Previous audit end", "Akhir audit terakhir", "date")}
-      <Field
-        name={t(
-          "Estimated next due date (+12 months)",
-          "Estimasi jatuh tempo (+12 bulan)",
-        )}
-      >
-        <output>{isDate(c.end) ? estimate(c) : "—"}</output>
-      </Field>
-      {text("official", "Official next due date", "Jatuh tempo resmi", "date")}
       <Field name={t("Scheduling preset", "Aturan penjadwalan")}>
         <select
           value={c.rule}
