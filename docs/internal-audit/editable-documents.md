@@ -1,0 +1,5 @@
+# Integrated Editable Document System — staging
+
+Eight native document layouts are bundled in React/CSS. Inline editing maps directly to the existing encrypted audit store using row IDs and field keys. Draft edits must be saved explicitly before selecting another document; the existing record validator and audit log are used. Summary counts are computed from findings; no duplicate document records. The separation page is static. Attendance and signed PDFs continue through the existing upload flow. CAPA attachments use the existing evidence store.
+
+The originals are local references only (`reference_templates/`, ignored by Git). No historical finding, name, signature or attachment is included in this change. The native logo is a schematic and needs approval/replacement with an authorized logo asset. Visual layouts are reconstructed from the provided forms, not pixel-exact Office conversions. Native individual printing is available using the browser print dialog; legacy PDF/Word/Excel and combined export are retained and clearly labeled pending format fidelity work. Archives are unchanged. Verify on staging using synthetic data before production.

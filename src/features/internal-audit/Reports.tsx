@@ -12,6 +12,7 @@ import { uid, names, type Row, type Store, type FileRec } from "./model";
 import { base64 } from "./vault";
 import { download } from "./files";
 import { Attachments, Viewer, type Save } from "./Attachments";
+import { DocumentTemplates } from "./DocumentTemplates";
 export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
   const list = sections(s, p).out,
     [selected, select] = useState<string[]>(list.map((x) => x.key)),
@@ -151,9 +152,11 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
           ))}
         </select>
       </label>
+      <DocumentTemplates key={section.key} s={s} p={p} section={section} save={save} />
+      <p>Ekspor gabungan dan Word/Excel masih memakai generator lama. Untuk format native gunakan Cetak format template / Simpan PDF.</p>
       <div className="button-list">
         {[
-          ["preview", "Pratinjau"],
+          ["preview", "Pratinjau PDF (generator lama)"],
           ["one", "Unduh PDF"],
           ["signature", "Cetak untuk tanda tangan"],
           ["editable", "Unduh Word / Excel"],
