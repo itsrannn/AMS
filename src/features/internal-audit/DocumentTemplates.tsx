@@ -38,7 +38,6 @@ export function DocumentTemplates({ s, p, section, save }: { s: Store; p: Row; s
   const gs = groups(view, p.id);
   const plant = lookup(view, program.v.plant);
   const company = plant?.v.company || view.company || "Perusahaan";
-  const scheme = names(view, program.v.standards);
   const title = (str: string) => <h3 className="ia-doc-title">{str}</h3>;
   const sign = (a: ReactNode,b: ReactNode) => <table className="ia-doc-sign"><tbody><tr><th>Disetujui Oleh<br/>Act. MR</th><th>Diketahui Oleh<br/>Plant Manager</th></tr><tr><td>{a}</td><td>{b}</td></tr></tbody></table>;
   const field = (r: Row, k: string, label?: string, format?: (v: string)=>string) => {
