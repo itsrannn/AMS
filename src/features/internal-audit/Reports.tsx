@@ -1,3 +1,4 @@
+import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import {
   sections,
@@ -7,13 +8,18 @@ import {
   editable,
   fingerprint,
   approvalRequired,
+  approvalSource,
 } from "./report";
 import { uid, names, type Row, type Store, type FileRec } from "./model";
 import { base64 } from "./vault";
 import { download } from "./files";
 import { Attachments, Viewer, type Save } from "./Attachments";
-import { DocumentTemplates } from "./DocumentTemplates";
+import { activeMaster, demonstration } from "./native";
+import { useApp } from "../../app/context";
+import { DocumentTemplates, officeName } from "./DocumentTemplates";
 export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
+  const { ui } = useAuditLanguage();
+  const { t } = useApp();
   const list = sections(s, p).out,
     [selected, select] = useState<string[]>(list.map((x) => x.key)),
     [key, pick] = useState("cover"),
@@ -49,14 +55,17 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
       }
       if (action === "editable") {
         const x = await editable(s, p, section);
-        download(new Blob([new Uint8Array(x.data)]), section.key + "." + x.ext);
+        download(
+          new Blob([new Uint8Array(x.data)]),
+          officeName(section.key, hash) + "." + x.ext,
+        );
         return;
       }
       const final = action === "final",
         history = s.archives.filter((a) => a.program === p.id);
       const reason =
         final && history.length
-          ? prompt("Alasan revisi terkendali?")
+          ? prompt(ui("Alasan revisi terkendali?"))
           : "Finalisasi awal";
       if (final && !reason?.trim()) return;
       const pdf = await generate(
@@ -107,7 +116,9 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
                   sections: list.map((x) => ({ ...x, file: x.file?.id })),
                   templates: s.rows.filter((x) => x.kind === "template"),
                   signed: s.files.filter(
-                    (x) => x.owner === p.id && x.source === hash,
+                    (x) =>
+                      x.owner === p.id &&
+                      (x.source === hash || x.source?.startsWith(hash + ".")),
                   ),
                   hash,
                 }),
@@ -131,11 +142,13 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
     <section className="panel panel-pad">
       <h2>{p.v.name}</h2>
       <p>
-        Kesiapan final ·{" "}
-        {hash ? issues.length + " item perlu ditinjau" : "Memeriksa…"}
+        {ui("Kesiapan final ·")}{" "}
+        {hash
+          ? issues.length + " " + ui("item perlu ditinjau")
+          : ui("Memeriksa…")}
       </p>
       <details>
-        <summary>Rincian kesiapan</summary>
+        <summary>{ui("Rincian kesiapan")}</summary>
         <ul>
           {issues.map((s, i) => (
             <li key={i}>{s}</li>
@@ -143,7 +156,7 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
         </ul>
       </details>
       <label className="field">
-        Dokumen individual
+        {ui("Dokumen individual")}
         <select value={section.key} onChange={(e) => pick(e.target.value)}>
           {list.map((x, i) => (
             <option value={x.key} key={x.key}>
@@ -152,11 +165,25 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
           ))}
         </select>
       </label>
-      <DocumentTemplates key={section.key} s={s} p={p} section={section} save={save} />
-      <p>Ekspor gabungan dan Word/Excel masih memakai generator lama. Untuk format native gunakan Cetak format template / Simpan PDF.</p>
+      <DocumentTemplates
+        key={section.key}
+        s={s}
+        p={p}
+        section={section}
+        hash={hash}
+        save={save}
+      />
+      {demonstration(p) && !activeMaster(s, section.key) && (
+        <small>
+          {t(
+            "Synthetic format for demonstration",
+            "Format sintetis untuk simulasi",
+          )}
+        </small>
+      )}
       <div className="button-list">
         {[
-          ["preview", "Pratinjau PDF (generator lama)"],
+          ["preview", "Pratinjau PDF"],
           ["one", "Unduh PDF"],
           ["signature", "Cetak untuk tanda tangan"],
           ["editable", "Unduh Word / Excel"],
@@ -166,12 +193,13 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
             key={id}
             disabled={
               busy ||
+              !hash ||
               (id === "signature" && !approvalRequired(section.key)) ||
               (id === "editable" && !section.headers.length)
             }
             onClick={() => void run(id)}
           >
-            {l}
+            {ui(l)}
           </button>
         ))}
       </div>
@@ -182,11 +210,14 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
           save={save}
           categories={["signed:" + section.key]}
           single
-          source={hash}
+          source={approvalSource(s, p, section.key, hash)}
         />
       )}
       <details>
-        <summary>Pilih bagian draf ({selected.length})</summary>
+        <summary>
+          {ui("Pilih bagian draf (")}
+          {selected.length})
+        </summary>
         {list.map((x) => (
           <label className="ia-check" key={x.key}>
             <input
@@ -209,17 +240,17 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
           disabled={busy || !selected.length}
           onClick={() => void run("draft")}
         >
-          Unduh draf gabungan
+          {ui("Unduh draf gabungan")}
         </button>
         <button
           className="primary"
           disabled={busy || !hash || !!issues.length}
           onClick={() => void run("final")}
         >
-          Finalisasi & arsip PDF
+          {ui("Finalisasi & arsip PDF")}
         </button>
       </div>
-      {busy && <p>Menyiapkan dokumen…</p>}
+      {busy && <p>{ui("Menyiapkan dokumen…")}</p>}
       {err && <p role="alert">{err}</p>}
       {preview && <Viewer file={preview} close={() => view(null)} />}
     </section>

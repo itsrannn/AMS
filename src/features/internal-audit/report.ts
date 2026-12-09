@@ -1,3 +1,11 @@
+import {
+  bindings,
+  activeMaster,
+  demonstration,
+  fillMaster,
+  rendered,
+  nativeFile,
+} from "./native";
 import separator from "./separasi.pdf?inline";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
@@ -346,6 +354,17 @@ export async function fingerprint(s: Store, p: Row) {
   const all = sections(s, p),
     content = JSON.stringify([
       p,
+      bindings(s, p, "cover"),
+      [
+        "cover",
+        "notice",
+        "schedule",
+        "summary",
+        "combined",
+        "divider",
+        "group",
+        "capa",
+      ].map((k) => activeMaster(s, k)?.id || ""),
       all,
       groups(s, p.id).flatMap((g) => [g, ...findings(s, g.id)]),
       s.files.filter(
@@ -358,6 +377,10 @@ export async function fingerprint(s: Store, p: Row) {
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content)),
     ),
   );
+}
+export function approvalSource(s: Store, p: Row, key: string, hash: string) {
+  const proof = rendered(s, p, key, hash);
+  return proof ? hash + "." + proof.id : hash;
 }
 export const approvalRequired = (key: string) =>
   ["cover", "schedule"].includes(key) ||
@@ -373,7 +396,7 @@ export async function readiness(s: Store, p: Row) {
         (a) =>
           a.owner === p.id &&
           a.category === "signed:" + sec.key &&
-          a.source === hash,
+          a.source === approvalSource(s, p, sec.key, hash),
       )
     )
       issues.push(
@@ -387,6 +410,13 @@ export async function readiness(s: Store, p: Row) {
       !s.files.some((a) => a.pdfFor === sec.file!.id)
     )
       issues.push("Versi PDF diperlukan: " + sec.file.name);
+  }
+  for (const sec of sections(s, p).out) {
+    if (sec.file || sec.key === "divider") continue;
+    const master = activeMaster(s, sec.key);
+    if (!master && !demonstration(p)) issues.push("Master: " + sec.title);
+    if (master && !rendered(s, p, sec.key, hash))
+      issues.push("Office PDF: " + sec.title);
   }
   return issues;
 }
@@ -538,13 +568,24 @@ export async function generate(
           (a) =>
             a.owner === p.id &&
             a.category === "signed:" + sec.key &&
-            a.source === hash,
+            a.source === approvalSource(s, p, sec.key, hash),
         );
-    let file = signed || sec.file;
+    const master = activeMaster(s, sec.key);
+    const proof = rendered(s, p, sec.key, hash);
+    if (!sec.file && sec.key !== "divider" && !master && !demonstration(p))
+      throw Error("Import and activate master: " + sec.title);
+    if (master && !sec.file && sec.key !== "divider" && !proof)
+      throw Error("Office PDF: " + sec.title);
+    let file =
+      signed ||
+      sec.file ||
+      proof ||
+      (sec.key === "divider" ? nativeFile(s, master) : undefined);
     if (file?.mime.includes("officedocument")) {
       const converted = s.files.find((a) => a.pdfFor === file!.id);
       if (!converted) {
-        if (final) throw Error("PDF belum tersedia: " + file.name);
+        if (final || !demonstration(p))
+          throw Error("PDF belum tersedia: " + file.name);
         const note = out.addPage();
         note.drawText(
           "Lampiran menunggu versi PDF: " +
@@ -590,6 +631,8 @@ export async function generate(
   return new Uint8Array(await out.save());
 }
 export async function editable(s: Store, p: Row, sec: Section) {
+  if (activeMaster(s, sec.key) || !demonstration(p))
+    return fillMaster(s, p, sec.key);
   const excel =
     ["schedule", "summary"].includes(sec.key) || sec.key.startsWith("capa-");
   const meta = sections(s, p);
@@ -615,7 +658,7 @@ export async function editable(s: Store, p: Row, sec: Section) {
       fitToWidth: 1,
       fitToHeight: 0,
     };
-    sh.pageSetup.printTitlesRow="4:4";
+    sh.pageSetup.printTitlesRow = "4:4";
     if (sec.key.startsWith("capa-")) {
       const files = s.files.filter(
         (a) =>
@@ -658,9 +701,9 @@ export async function editable(s: Store, p: Row, sec: Section) {
     ].map((v) => new Paragraph(v)),
     new Table({
       rows: [sec.headers, ...sec.rows].map(
-        (row,index) =>
+        (row, index) =>
           new TableRow({
-            tableHeader:index===0,
+            tableHeader: index === 0,
             children: row.map(
               (v) => new TableCell({ children: [new Paragraph(v || "—")] }),
             ),
@@ -673,7 +716,22 @@ export async function editable(s: Store, p: Row, sec: Section) {
     ext: "docx",
     data: new Uint8Array(
       await (
-        await Packer.toBlob(new Document({ sections: [{ properties:{page:{size:{orientation:sec.landscape?"landscape":"portrait"}}}, children: body }] }))
+        await Packer.toBlob(
+          new Document({
+            sections: [
+              {
+                properties: {
+                  page: {
+                    size: {
+                      orientation: sec.landscape ? "landscape" : "portrait",
+                    },
+                  },
+                },
+                children: body,
+              },
+            ],
+          }),
+        )
       ).arrayBuffer(),
     ),
   };

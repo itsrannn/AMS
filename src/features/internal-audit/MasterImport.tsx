@@ -1,3 +1,4 @@
+import { useAuditLanguage } from "./language";
 import { useRef, useState } from "react";
 import {
   fields,
@@ -19,6 +20,7 @@ export function MasterImport({
   kind: Kind;
   save: Save;
 }) {
+  const { ui } = useAuditLanguage();
   const file = useRef<HTMLInputElement>(null),
     [message, set] = useState("");
   async function workbook() {
@@ -80,8 +82,10 @@ export function MasterImport({
   }
   return (
     <div className="tools-row">
-      <button onClick={() => void workbook()}>Ekspor master XLSX</button>
-      <button onClick={() => file.current?.click()}>Impor XLSX</button>
+      <button onClick={() => void workbook()}>
+        {ui("Ekspor master XLSX")}
+      </button>
+      <button onClick={() => file.current?.click()}>{ui("Impor XLSX")}</button>
       <input
         hidden
         ref={file}

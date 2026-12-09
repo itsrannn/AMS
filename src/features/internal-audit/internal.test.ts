@@ -15,6 +15,8 @@ import {
 } from "./model";
 import { generate, readiness, sections, fingerprint } from "./report";
 import { PDFDocument } from "pdf-lib";
+import { bindings } from "./native";
+import { applyDocumentEdits } from "./DocumentTemplates";
 import { bytes } from "./vault";
 let s: Store, p: Row;
 beforeAll(async () => {
@@ -22,6 +24,29 @@ beforeAll(async () => {
   p = of(s, "program")[0];
 }, 30000);
 describe("synthetic audit acceptance", () => {
+  it("propagates document edits into cover, notice, group, CAPA and combined output", async () => {
+    const g = groups(s, p.id)[0],
+      f = findings(s, g.id)[0];
+    const next = applyDocumentEdits(s, {
+      [p.id]: { start: "2026-10-11" },
+      [f.id]: { cause: "Shared revised cause" },
+    });
+    const revised = of(next, "program")[0];
+    for (const key of ["cover", "notice"])
+      expect(bindings(next, revised, key)["program.period"]).toContain(
+        "11 Oktober 2026",
+      );
+    expect(
+      bindings(next, revised, "combined")["groups.1.findings.cause"],
+    ).toContain("Shared revised cause");
+    expect(
+      bindings(next, revised, "group-" + g.id)["findings.cause"],
+    ).toContain("Shared revised cause");
+    expect(bindings(next, revised, "capa-" + f.id)["finding.cause"]).toBe(
+      "Shared revised cause",
+    );
+    expect(await fingerprint(next, revised)).not.toBe(await fingerprint(s, p));
+  });
   it("matches eight groups and thirteen closed NCR", () => {
     const gs = groups(s, p.id);
     expect(gs.map((g) => findings(s, g.id).length)).toEqual([

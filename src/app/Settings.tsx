@@ -15,6 +15,7 @@ export function Settings() {
     save({ ...next, lang: p.lang, theme: p.theme });
   return (
     <div className="analysis">
+      {import.meta.env.MODE==="staging"&&<a className="panel panel-pad" href="#/internal/templates">{t("Document templates","Template dokumen")} →</a>}
       <article className="panel">
         <header className="panel-head">
           <h2>

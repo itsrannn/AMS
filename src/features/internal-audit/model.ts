@@ -453,6 +453,7 @@ export function duplicate(s: Store, r: Row): Row[] {
     v: {
       ...r.v,
       name: r.v.name + " (salinan)",
+      ...(r.kind === "program" ? {outputMode:""} : {}),
       status: r.kind === "program" ? "Draft" : "Scheduled",
     },
   };

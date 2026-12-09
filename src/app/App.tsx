@@ -62,7 +62,7 @@ const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const storage = () => localAdapter(window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
-  if (path === "internal" && import.meta.env.MODE === "staging")
+  if ((path === "internal" || path === "internal/templates") && import.meta.env.MODE === "staging")
     return "internal";
   return path === "dashboard" || path === "settings" ? path : "planning";
 }

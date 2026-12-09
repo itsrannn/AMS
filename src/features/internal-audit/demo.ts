@@ -29,6 +29,7 @@ export async function sample() {
     });
   const program = add("program", {
     name: "Audit internal simulasi",
+    outputMode: "synthetic-demo",
     plant,
     standards: standard,
     type: "Internal",

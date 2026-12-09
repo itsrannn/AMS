@@ -1,3 +1,4 @@
+import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import { Field, Modal } from "../../components/Common";
 import { useApp } from "../../app/context";
@@ -26,6 +27,7 @@ export function Editor({
   save: Save;
   close: () => void;
 }) {
+  const { ui } = useAuditLanguage();
   const { p } = useApp();
   const [r, set] = useState<Row>(record),
     [tab, pick] = useState("Informasi"),
@@ -109,7 +111,7 @@ export function Editor({
       ).map((x) => ({ id: x, label: x }));
     if (ref || options.length) {
       return (
-        <Field key={k} name={title}>
+        <Field key={k} name={ui(title)}>
           <select
             multiple={multi}
             value={multi ? ids(val) : val}
@@ -135,7 +137,7 @@ export function Editor({
               )
               .map((x) => (
                 <option value={x.id} key={x.id}>
-                  {x.label}
+                  {ref ? x.label : ui(x.label)}
                 </option>
               ))}
           </select>
@@ -143,7 +145,7 @@ export function Editor({
       );
     }
     return (
-      <Field key={k} name={title} wide={type === "long"}>
+      <Field key={k} name={ui(title)} wide={type === "long"}>
         {type === "long" ? (
           <textarea value={val} onChange={(e) => change(k, e.target.value)} />
         ) : (
@@ -215,15 +217,16 @@ export function Editor({
         : spec;
   return (
     <Modal
-      title={titles[r.kind] + " · " + (old ? "Detail" : "Baru")}
+      title={ui(titles[r.kind]) + " · " + ui(old ? "Detail" : "Baru")}
       close={() => {
-        if (!dirty || confirm("Buang perubahan yang belum disimpan?")) close();
+        if (!dirty || confirm(ui("Buang perubahan yang belum disimpan?")))
+          close();
       }}
     >
       <div className="tabs">
         {tabs.map((k) => (
           <button key={k} aria-pressed={k === tab} onClick={() => pick(k)}>
-            {k}
+            {ui(k)}
           </button>
         ))}
       </div>
@@ -258,7 +261,9 @@ export function Editor({
             />
           </>
         ) : (
-          <p>Simpan informasi terlebih dahulu untuk mengaitkan lampiran.</p>
+          <p>
+            {ui("Simpan informasi terlebih dahulu untuk mengaitkan lampiran.")}
+          </p>
         )
       ) : (
         <form
@@ -268,7 +273,7 @@ export function Editor({
           }}
           className="form-grid"
         >
-          <Field wide name="Cari pilihan master">
+          <Field wide name={ui("Cari pilihan master")}>
             <input
               type="search"
               value={search}
@@ -277,7 +282,7 @@ export function Editor({
           </Field>
           {visible.map(field)}
           <div className="actions wide">
-            <button className="primary">Simpan</button>
+            <button className="primary">{ui("Simpan")}</button>
           </div>
         </form>
       )}

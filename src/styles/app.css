@@ -1487,3 +1487,15 @@ details summary {
 .field select[multiple] {
   min-height: 75px;
 }
+.ia-work{display:grid;grid-template-columns:clamp(145px,15vw,215px) minmax(0,1fr);gap:1rem;align-items:start}
+.ia-top{grid-column:1/-1;display:flex;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:.65rem}
+.ia-top span{font-size:.8rem;color:var(--muted)}.ia-top button{margin-left:auto}
+.ia-side{display:grid;gap:.2rem;position:sticky;top:1rem}.ia-side button,.ia-side summary{display:block;text-align:left;width:100%;padding:.6rem .8rem;cursor:pointer;background:transparent;border:0;border-radius:4px;font:inherit;color:inherit}
+.ia-side button[aria-current=page]{background:#e0ebef;color:#133e51;font-weight:700;border-left:3px solid #226171}
+.ia-side details .inline{display:grid;gap:0;padding-left:.6rem}.ia-content{min-width:0;display:grid;gap:.85rem}
+.ia-work .ia-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.ia-kpis button{border:0;border-right:1px solid var(--line);text-align:left;padding:.85rem;background:var(--panel);color:inherit}
+.ia-kpis strong{display:block;font-size:1.6rem}.ia-kpis span,.ia-metrics{font-size:.83rem}.ia-metrics{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem}.ia-content .chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.ia-recent{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.5rem;text-align:left;padding:.4rem 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit}.ia-recent small{white-space:nowrap}
+.ia-table-scroll{max-width:100%;overflow-x:auto}.ia-findings{width:100%;font-size:.84rem;border-collapse:collapse}.ia-findings :is(th,td){padding:.55rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.ia-findings th button{border:0;background:transparent;color:inherit;text-align:left;white-space:nowrap}.ia-findings td:nth-child(2){min-width:13rem}.ia-status{display:inline-block;background:#fff1d4;color:#604100;border-radius:3px;padding:.15rem .3rem}.ia-status[data-closed=true]{background:#daf2e4;color:#205735}
+@media(max-width:850px){.ia-work{grid-template-columns:1fr}.ia-side{position:static;display:flex;align-items:start;overflow-x:auto}.ia-side>button{width:auto;white-space:nowrap}.ia-side details[open]{min-width:170px}.ia-content .chart-grid{grid-template-columns:1fr}.ia-work .ia-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

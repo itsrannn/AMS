@@ -1,9 +1,11 @@
+import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import { ingest, download, blobOf } from "./files";
 import type { Store, FileRec } from "./model";
 import { Modal, Field } from "../../components/Common";
 export type Save = (next: Store, action: string) => Promise<void>;
 export function Viewer({ file, close }: { file: FileRec; close: () => void }) {
+  const { ui } = useAuditLanguage();
   const [url, set] = useState("");
   useEffect(() => {
     const u = URL.createObjectURL(blobOf(file));
@@ -17,7 +19,11 @@ export function Viewer({ file, close }: { file: FileRec; close: () => void }) {
       ) : file.mime.startsWith("image/") ? (
         <img src={url} alt={file.description || file.name} />
       ) : (
-        <p>Pratinjau dokumen Office tersedia setelah versi PDF dilampirkan.</p>
+        <p>
+          {ui(
+            "Pratinjau dokumen Office tersedia setelah versi PDF dilampirkan.",
+          )}
+        </p>
       )}
     </Modal>
   );
@@ -37,6 +43,7 @@ export function Attachments({
   single?: boolean;
   source?: string;
 }) {
+  const { ui } = useAuditLanguage();
   const [preview, setPreview] = useState<FileRec | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -97,14 +104,14 @@ export function Attachments({
             }}
           >
             <legend>
-              {cat.startsWith("signed:") ? "PDF pengesahan" : cat}
+              {ui(cat.startsWith("signed:") ? "PDF pengesahan" : cat)}
             </legend>
             <Field
-              name={
+              name={ui(
                 single
                   ? "Unggah / ganti PDF"
-                  : "Tambah bukti atau seret file ke sini"
-              }
+                  : "Tambah bukti atau seret file ke sini",
+              )}
             >
               <input
                 disabled={busy}
@@ -123,17 +130,18 @@ export function Attachments({
                 <div className="ia-file" key={a.id}>
                   <strong>{a.name}</strong>
                   <small>
-                    {a.at.slice(0, 10)} · {a.pages || "—"} halaman{" "}
+                    {a.at.slice(0, 10)} · {a.pages || "—"}
+                    {ui("halaman")}{" "}
                     {source && a.source !== source
-                      ? " · Perlu pengesahan ulang"
+                      ? " · " + ui("Perlu pengesahan ulang")
                       : ""}
                   </small>
                   <div className="inline">
                     <button onClick={() => setPreview(alt || a)}>
-                      Pratinjau
+                      {ui("Pratinjau")}
                     </button>
                     <button onClick={() => download(blobOf(a), a.name)}>
-                      Unduh asli
+                      {ui("Unduh asli")}
                     </button>
                     <button
                       disabled={!i}
@@ -149,7 +157,7 @@ export function Attachments({
                     </button>
                     <button
                       onClick={() => {
-                        if (confirm("Hapus lampiran ini?"))
+                        if (confirm(ui("Hapus lampiran ini?")))
                           void save(
                             {
                               ...s,
@@ -161,12 +169,12 @@ export function Attachments({
                           );
                       }}
                     >
-                      Hapus
+                      {ui("Hapus")}
                     </button>
                   </div>
                   {!single && (
                     <>
-                      <Field name="Deskripsi">
+                      <Field name={ui("Deskripsi")}>
                         <input
                           defaultValue={a.description}
                           onBlur={(e) => {
@@ -185,7 +193,7 @@ export function Attachments({
                           }}
                         />
                       </Field>
-                      <Field name="Ganti file">
+                      <Field name={ui("Ganti file")}>
                         <input
                           type="file"
                           onChange={(e) => void upload(e.target.files, cat, a)}
@@ -193,7 +201,9 @@ export function Attachments({
                       </Field>
                       {a.mime.includes("officedocument") && (
                         <Field
-                          name={"Versi PDF untuk laporan " + (alt ? "✓" : "")}
+                          name={
+                            ui("Versi PDF untuk laporan") + (alt ? "✓" : "")
+                          }
                         >
                           <input
                             type="file"

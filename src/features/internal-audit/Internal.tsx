@@ -1,3 +1,5 @@
+import { TemplateLibrary } from "./TemplateLibrary";
+import { useAuditLanguage } from "./language";
 import { MasterImport } from "./MasterImport";
 import { useState, useEffect } from "react";
 import { useApp } from "../../app/context";
@@ -33,6 +35,7 @@ const screens = {
   settings: "Pengaturan modul",
 };
 export default function Internal() {
+  const { ui } = useAuditLanguage();
   const s = useAuditStore(),
     { t } = useApp();
   const [has, setHas] = useState<boolean | null>(null),
@@ -79,11 +82,11 @@ export default function Internal() {
         }}
       >
         <Field
-          name={
+          name={ui(
             has
               ? "Frasa sandi administrator"
-              : "Buat frasa sandi administrator (minimal 12 karakter)"
-          }
+              : "Buat frasa sandi administrator (minimal 12 karakter)",
+          )}
         >
           <input
             type="password"
@@ -94,11 +97,17 @@ export default function Internal() {
           />
         </Field>
         <button disabled={busy || has === null} className="primary">
-          {busy ? "Memproses…" : has ? "Buka ruang audit" : "Buat ruang audit"}
+          {ui(
+            busy ? "Memproses…" : has ? "Buka ruang audit" : "Buat ruang audit",
+          )}
         </button>
       </form>
       {!has && (
-        <Field name="Atau pulihkan cadangan terenkripsi dengan frasa sandi asal">
+        <Field
+          name={ui(
+            "Atau pulihkan cadangan terenkripsi dengan frasa sandi asal",
+          )}
+        >
           <input
             type="file"
             accept=".json"
@@ -110,18 +119,22 @@ export default function Internal() {
           />
         </Field>
       )}
-      {err && <p role="alert">{err}</p>}
+      {err && <p role="alert">{ui(err)}</p>}
     </section>
   );
 }
 function Workspace({ s }: { s: Store }) {
-  const { notify } = useApp();
-  const [screen, change] = useState<keyof typeof screens>("program"),
+  const { notify, fmt } = useApp();
+  const { ui } = useAuditLanguage();
+  const [screen, change] = useState<keyof typeof screens>(
+      location.hash.endsWith("/templates") ? "template" : "program",
+    ),
     [editing, edit] = useState<Row | null>(null),
     [search, setSearch] = useState(""),
     [filters, filter] = useState<Record<string, string>>({}),
     [page, paginate] = useState(0),
     [sort, order] = useState("Urutan audit"),
+    [reverse, setReverse] = useState(false),
     [program, choose] = useState(of(s, "program")[0]?.id || ""),
     [busy, working] = useState(false);
   const [company, setCompany] = useState(s.company),
@@ -142,6 +155,14 @@ function Workspace({ s }: { s: Store }) {
     setSearch("");
     paginate(0);
   }
+  useEffect(() => {
+    function followLink() {
+      if (location.hash === "#/internal/templates") goto("template");
+      else if (location.hash === "#/internal") goto("program");
+    }
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, []);
   const selected = lookup(s, program) || of(s, "program")[0];
   const match = (r: Row) => {
     const g = r.kind === "group" ? r : lookup(s, r.v.group),
@@ -169,7 +190,9 @@ function Workspace({ s }: { s: Store }) {
             ? (p?.v.end || "") >= val
             : k === "to"
               ? (p?.v.start || "") <= val
-              : ids(values[k]).includes(val)),
+              : val === "__open"
+                ? v.status !== "Closed"
+                : ids(values[k]).includes(val)),
       ) &&
       [r.id, ...Object.values(v).map((x) => names(s, x))]
         .join(" ")
@@ -180,7 +203,11 @@ function Workspace({ s }: { s: Store }) {
   const all = screen in titles ? of(s, screen as Kind) : of(s, "finding"),
     rows = all.filter(match);
   if (sort !== "Urutan audit")
-    rows.sort((a, b) => (a.v[sort] || "").localeCompare(b.v[sort] || ""));
+    rows.sort(
+      (a, b) =>
+        (reverse ? -1 : 1) *
+        names(s, a.v[sort] || "").localeCompare(names(s, b.v[sort] || "")),
+    );
   const gs = of(s, "group").filter(
     (g) => match(g) || findings(s, g.id).some(match),
   );
@@ -225,13 +252,18 @@ function Workspace({ s }: { s: Store }) {
     );
   }
   const nav = (k: keyof typeof screens) => (
-    <button key={k} aria-pressed={screen === k} onClick={() => goto(k)}>
-      {k === "program" ? "Program audit" : screens[k]}
+    <button
+      key={k}
+      aria-current={screen === k ? "page" : undefined}
+      aria-pressed={screen === k}
+      onClick={() => goto(k)}
+    >
+      {ui(k === "template" ? "Template dokumen" : screens[k])}
     </button>
   );
   function selectFilter(k: string, label: string, values: [string, string][]) {
     return (
-      <Field key={k} name={label}>
+      <Field key={k} name={ui(label)}>
         <select
           value={filters[k] || ""}
           onChange={(e) => {
@@ -239,10 +271,10 @@ function Workspace({ s }: { s: Store }) {
             paginate(0);
           }}
         >
-          <option value="">Semua</option>
+          <option value="">{ui("Semua")}</option>
           {Array.from(new Map(values)).map(([id, name]) => (
             <option key={id} value={id}>
-              {name}
+              {["status", "overdue", "class"].includes(k) ? ui(name) : name}
             </option>
           ))}
         </select>
@@ -273,25 +305,25 @@ function Workspace({ s }: { s: Store }) {
     );
   };
   return (
-    <div className="analysis">
-      <div className="inline">
-        <strong>Internal Audit</strong>
-        <span>Staging · data sintetis</span>
-        <button onClick={lock}>Kunci</button>
-      </div>
-      <div className="ia-nav">
+    <div className="ia-work">
+      <header className="ia-top">
+        <strong>{ui("Audit Internal")}</strong>
+        <span>{ui("Staging · data sintetis")}</span>
+        <button onClick={lock}>{ui("Kunci")}</button>
+      </header>
+      <nav className="ia-side">
         {(
           [
+            "monitor",
             "program",
             "group",
             "finding",
-            "monitor",
             "reports",
             "archives",
           ] as const
         ).map(nav)}
         <details>
-          <summary>Master & pengaturan</summary>
+          <summary>{ui("Master & pengaturan")}</summary>
           <div className="inline">
             {(
               [
@@ -306,474 +338,632 @@ function Workspace({ s }: { s: Store }) {
             ).map(nav)}
           </div>
         </details>
-      </div>
-      {screen === "settings" ? (
-        <section className="panel panel-pad">
-          <h2>Pengaturan & riwayat</h2>
-          <Field name="Perusahaan">
-            <input
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-            />
-          </Field>
-          <Field name="Klasifikasi (pisahkan koma)">
-            <input
-              value={classes}
-              onChange={(e) => setClasses(e.target.value)}
-            />
-          </Field>
-          <label>
-            <input
-              type="checkbox"
-              checked={strict}
-              onChange={(e) => setStrict(e.target.checked)}
-            />{" "}
-            Observasi memerlukan CAPA
-          </label>
-          <div className="button-list">
-            <button
-              onClick={() =>
-                void save(
-                  {
-                    ...s,
-                    company,
-                    strictObservation: strict,
-                    classes: [
-                      ...new Set([
-                        "NCR",
-                        "Observation",
-                        ...classes
-                          .split(",")
-                          .map((x) => x.trim())
-                          .filter(Boolean),
-                      ]),
-                    ].join(","),
-                  },
-                  "Pengaturan modul",
-                )
-              }
-            >
-              Simpan
-            </button>
-            <button
-              onClick={async () =>
-                download(
-                  new Blob([JSON.stringify(await readEnvelope())]),
-                  "ams-audit-backup.json",
-                )
-              }
-            >
-              Unduh cadangan terenkripsi
-            </button>
-          </div>
-          <p>
-            Pemulihan tersedia di layar akses pada profil browser kosong. Simpan
-            frasa sandi terpisah.
-          </p>
-          {s.logs
-            .slice(-30)
-            .reverse()
-            .map((l, i) => (
-              <p key={i}>
-                {l.at} · {l.actor} · {l.action}
-              </p>
-            ))}
-        </section>
-      ) : screen === "reports" ? (
-        <>
-          <Field name="Program audit">
-            <select
-              value={selected?.id || ""}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {of(s, "program").map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.v.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {selected ? (
-            <Reports key={selected.id} p={selected} s={s} save={save} />
-          ) : (
-            <p>Buat program audit terlebih dahulu.</p>
-          )}
-        </>
-      ) : screen === "archives" ? (
-        <section className="panel panel-pad">
-          <h2>Arsip laporan final</h2>
-          <Field name="Cari plant, tahun, standar, program, tanggal finalisasi">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
-          </Field>
-          {!s.archives.length && <p>Belum ada laporan yang difinalisasi.</p>}
-          {s.archives
-            .filter((a) =>
-              [a.title, a.year, a.plant, a.standards, a.at]
-                .join(" ")
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            )
-            .map((a) => (
-              <div className="period" key={a.id}>
-                <strong>
-                  {a.title} · v{a.version}
-                </strong>
-                <small>
-                  {a.plant} · {a.at.slice(0, 10)} · {a.reason}
-                </small>
-                <button
-                  onClick={() =>
-                    download(
-                      new Blob([bytes(a.pdf)]),
-                      a.title + "-v" + a.version + ".pdf",
-                    )
-                  }
-                >
-                  Unduh PDF final
-                </button>
-                <button
-                  onClick={() => {
-                    choose(a.program);
-                    goto("reports");
-                  }}
-                >
-                  Buat revisi
-                </button>
-              </div>
-            ))}
-        </section>
-      ) : (
-        <>
+      </nav>
+      <main className="ia-content">
+        {screen === "template" ? (
+          <TemplateLibrary s={s} save={save} />
+        ) : screen === "settings" ? (
           <section className="panel panel-pad">
-            <h2>{screens[screen]}</h2>
-            <div className="tools-row">
+            <h2>{ui("Pengaturan & riwayat")}</h2>
+            <Field name={ui("Perusahaan")}>
               <input
-                aria-label="Cari"
-                placeholder="Cari…"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  paginate(0);
-                }}
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
               />
-              {screen !== "monitor" && (
-                <button
-                  className="primary"
-                  onClick={() => newRow(screen as Kind)}
-                >
-                  Tambah
-                </button>
-              )}
-              {!of(s, "program").length &&
-                !of(s, "plant").length &&
-                screen === "program" && (
-                  <button
-                    disabled={busy}
-                    onClick={async () => {
-                      working(true);
-                      try {
-                        const { sample } = await import("./demo");
-                        const next = await sample();
-                        await save(next, "Muat dataset simulasi");
-                        choose(of(next, "program")[0].id);
-                      } catch (e) {
-                        notify(String(e));
-                      } finally {
-                        working(false);
-                      }
-                    }}
-                  >
-                    {busy ? "Membuat…" : "Muat simulasi 8 grup"}
-                  </button>
-                )}
+            </Field>
+            <Field name={ui("Klasifikasi (pisahkan koma)")}>
+              <input
+                value={classes}
+                onChange={(e) => setClasses(e.target.value)}
+              />
+            </Field>
+            <label>
+              <input
+                type="checkbox"
+                checked={strict}
+                onChange={(e) => setStrict(e.target.checked)}
+              />{" "}
+              {ui("Observasi memerlukan CAPA")}
+            </label>
+            <div className="button-list">
+              <button
+                onClick={() =>
+                  void save(
+                    {
+                      ...s,
+                      company,
+                      strictObservation: strict,
+                      classes: [
+                        ...new Set([
+                          "NCR",
+                          "Observation",
+                          ...classes
+                            .split(",")
+                            .map((x) => x.trim())
+                            .filter(Boolean),
+                        ]),
+                      ].join(","),
+                    },
+                    "Pengaturan modul",
+                  )
+                }
+              >
+                {ui("Simpan")}
+              </button>
+              <button
+                onClick={async () =>
+                  download(
+                    new Blob([JSON.stringify(await readEnvelope())]),
+                    "ams-audit-backup.json",
+                  )
+                }
+              >
+                {ui("Unduh cadangan terenkripsi")}
+              </button>
             </div>
-            {["plant", "department", "person", "standard", "document"].includes(
-              screen,
-            ) && (
-              <>
-                <MasterImport kind={screen as Kind} s={s} save={save} />
-                {selectFilter(
-                  "status",
-                  "Status master",
-                  all.map((r) => [r.v.status, r.v.status]),
-                )}
-              </>
-            )}
-            {["finding", "monitor", "group", "program"].includes(screen) && (
-              <details>
-                <summary>Filter</summary>
-                <div className="form-grid">
-                  {selectFilter("plant", "Plant", rowOptions("plant"))}
-                  {selectFilter("program", "Program", rowOptions("program"))}
-                  {selectFilter(
-                    "year",
-                    "Tahun",
-                    of(s, "program").map((r) => [
-                      r.v.start?.slice(0, 4) || "",
-                      r.v.start?.slice(0, 4) || "",
-                    ]),
-                  )}
-                  {selectFilter("standard", "Standar", rowOptions("standard"))}
-                  {["from", "to"].map((k) => (
-                    <Field
-                      key={k}
-                      name={k === "from" ? "Periode mulai" : "Periode akhir"}
-                    >
-                      <input
-                        type="date"
-                        value={filters[k] || ""}
-                        onChange={(e) => {
-                          filter({ ...filters, [k]: e.target.value });
-                          paginate(0);
-                        }}
-                      />
-                    </Field>
-                  ))}
-                  {["finding", "monitor"].includes(screen) && (
-                    <>
-                      {selectFilter("group", "Grup", rowOptions("group"))}
-                      {selectFilter(
-                        "department",
-                        "Departemen",
-                        rowOptions("department"),
-                      )}
-                      {selectFilter("pic", "PIC", rowOptions("person"))}
-                      {selectFilter("auditor", "Auditor", rowOptions("person"))}
-                      {selectFilter(
-                        "clause",
-                        "Klausul",
-                        of(s, "standard").map((x) => [x.v.clause, x.v.clause]),
-                      )}
-                      {selectFilter(
-                        "class",
-                        "Klasifikasi",
-                        s.classes.split(",").map((x) => [x, x]),
-                      )}
-                      {selectFilter(
-                        "status",
-                        "Status",
-                        [
-                          "Open",
-                          "In Progress",
-                          "Waiting Verification",
-                          "Closed",
-                        ].map((x) => [x, x]),
-                      )}
-                      {selectFilter("overdue", "Overdue", [
-                        ["Ya", "Ya"],
-                        ["Tidak", "Tidak"],
-                      ])}
-                    </>
-                  )}
-                </div>
-              </details>
-            )}
+            <p>
+              {ui(
+                "Pemulihan tersedia di layar akses pada profil browser kosong. Simpan frasa sandi terpisah.",
+              )}
+            </p>
+            {s.logs
+              .slice(-30)
+              .reverse()
+              .map((l, i) => (
+                <p key={i}>
+                  {l.at} · {l.actor} · {l.action}
+                </p>
+              ))}
           </section>
-          {screen === "monitor" ? (
-            <>
-              <div className="ia-kpis">
-                {[
-                  [
-                    "Program",
-                    new Set(
-                      gs
-                        .map((g) => g.v.program)
-                        .concat(
-                          of(s, "program")
-                            .filter(match)
-                            .map((p) => p.id),
-                        ),
-                    ).size,
-                  ],
-                  ["Grup", gs.length],
-                  [
-                    "Grup selesai",
-                    gs.filter((g) => g.v.status === "Completed").length,
-                  ],
-                  ["Temuan", fs.length],
-                  ...[
-                    "NCR",
-                    "Observation",
-                    "Open",
-                    "In Progress",
-                    "Waiting Verification",
-                    "Closed",
-                  ].map((k) => [
-                    k,
-                    fs.filter((f) => [f.v.class, f.v.status].includes(k))
-                      .length,
-                  ]),
-                  ["Overdue", fs.filter((f) => overdue(f, today)).length],
-                  [
-                    "Closure rate",
-                    fs.length
-                      ? Math.round((100 * closed) / fs.length) + "%"
-                      : "N/A",
-                  ],
-                ].map(([k, n]) => (
+        ) : screen === "reports" ? (
+          <>
+            <Field name={ui("Program audit")}>
+              <select
+                value={selected?.id || ""}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {of(s, "program").map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.v.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {selected ? (
+              <Reports key={selected.id} p={selected} s={s} save={save} />
+            ) : (
+              <p>{ui("Buat program audit terlebih dahulu.")}</p>
+            )}
+          </>
+        ) : screen === "archives" ? (
+          <section className="panel panel-pad">
+            <h2>{ui("Arsip laporan final")}</h2>
+            <Field
+              name={ui(
+                "Cari plant, tahun, standar, program, tanggal finalisasi",
+              )}
+            >
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Field>
+            {!s.archives.length && (
+              <p>{ui("Belum ada laporan yang difinalisasi.")}</p>
+            )}
+            {s.archives
+              .filter((a) =>
+                [a.title, a.year, a.plant, a.standards, a.at]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(search.toLowerCase()),
+              )
+              .map((a) => (
+                <div className="period" key={a.id}>
+                  <strong>
+                    {a.title} · v{a.version}
+                  </strong>
+                  <small>
+                    {a.plant} · {a.at.slice(0, 10)} · {a.reason}
+                  </small>
                   <button
-                    className="kpi"
-                    key={k}
-                    onClick={() => {
-                      const val = String(k);
-                      const target =
-                        k === "Program"
-                          ? "program"
-                          : ["Grup", "Grup selesai"].includes(val)
-                            ? "group"
-                            : "finding";
-                      const next = { ...filters };
-                      if (k === "Grup selesai") next.status = "Completed";
-                      if (k === "Overdue") next.overdue = "Ya";
-                      if (["NCR", "Observation"].includes(val))
-                        next.class = val;
-                      if (
-                        [
-                          "Open",
-                          "In Progress",
-                          "Waiting Verification",
-                          "Closed",
-                        ].includes(val)
+                    onClick={() =>
+                      download(
+                        new Blob([bytes(a.pdf)]),
+                        a.title + "-v" + a.version + ".pdf",
                       )
-                        next.status = val;
-                      change(target);
-                      filter(next);
-                      paginate(0);
+                    }
+                  >
+                    {ui("Unduh PDF final")}
+                  </button>
+                  <button
+                    onClick={() => {
+                      choose(a.program);
+                      goto("reports");
                     }}
                   >
-                    <span>{k}</span>
-                    <strong>{n}</strong>
+                    {ui("Buat revisi")}
                   </button>
-                ))}
-              </div>
-              <div className="chart-grid">
-                {chart("Temuan per grup", (f) => names(s, f.v.group))}
-                {chart("Departemen penanggung jawab", (f) =>
-                  names(s, f.v.department),
+                </div>
+              ))}
+          </section>
+        ) : (
+          <>
+            <section className="panel panel-pad">
+              <h2>{ui(screens[screen])}</h2>
+              <div className="tools-row">
+                <input
+                  aria-label={ui("Cari")}
+                  placeholder={ui("Cari…")}
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    paginate(0);
+                  }}
+                />
+                {screen !== "monitor" && (
+                  <button
+                    className="primary"
+                    onClick={() => newRow(screen as Kind)}
+                  >
+                    {ui("Tambah")}
+                  </button>
                 )}
-                {chart("Klasifikasi", (f) => f.v.class)}
-                {chart("Open vs Closed", (f) =>
-                  f.v.status === "Closed" ? "Closed" : "Open",
-                )}
-                {chart("Standar / klausul", (f) => names(s, f.v.standard))}
-                {chart(
-                  "Tahun audit",
-                  (f) =>
-                    lookup(
-                      s,
-                      lookup(s, f.v.group)?.v.program || "",
-                    )?.v.start?.slice(0, 4) || "",
-                )}
-                {chart(
-                  "Realisasi CAPA per bulan",
-                  (f) => f.v.actual.slice(0, 7),
-                  fs.filter((f) => f.v.actual),
-                )}
-              </div>
-            </>
-          ) : (
-            <article className="panel">
-              <header className="panel-head">
-                <strong>{rows.length} data</strong>
-                <select
-                  aria-label="Urutkan"
-                  value={sort}
-                  onChange={(e) => order(e.target.value)}
-                >
-                  <option>Urutan audit</option>
-                  <option value="name">Nama</option>
-                  <option value="status">Status</option>
-                  <option value="target">Target</option>
-                </select>
-              </header>
-              {!rows.length && (
-                <p className="empty">Belum ada data yang sesuai.</p>
-              )}
-              {rows.slice(page * 10, page * 10 + 10).map((r) => (
-                <div className="period" key={r.id}>
-                  <div>
-                    <strong>
-                      {r.kind === "finding" ? "#" + r.v.seq + " · " : ""}
-                      {r.v.name}
-                    </strong>
-                    <small>
-                      {[
-                        r.v.class,
-                        r.v.date,
-                        r.v.start,
-                        r.v.status,
-                        r.kind === "group" ? groupStatus(s, r) : "",
-                        overdue(r, today) ? "Overdue" : "",
-                        names(s, r.v.department || r.v.plant || r.v.program),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                  </div>
-                  <button onClick={() => edit(r)}>Detail / edit</button>
-                  {["program", "group"].includes(r.kind) && (
+                {!of(s, "program").length &&
+                  !of(s, "plant").length &&
+                  screen === "program" && (
                     <button
-                      onClick={() =>
-                        void save(
-                          { ...s, rows: [...s.rows, ...duplicate(s, r)] },
-                          "Duplikat " + r.id,
-                        )
-                      }
-                    >
-                      Duplikat
-                    </button>
-                  )}
-                  {r.kind === "group" && (
-                    <button
-                      onClick={() => {
-                        const a = [...s.rows],
-                          i = a.indexOf(r),
-                          prev = groups(s, r.v.program)[
-                            groups(s, r.v.program).indexOf(r) - 1
-                          ];
-                        if (prev) {
-                          const j = a.indexOf(prev);
-                          [a[i], a[j]] = [a[j], a[i]];
-                          void save({ ...s, rows: a }, "Urutan grup");
+                      disabled={busy}
+                      onClick={async () => {
+                        working(true);
+                        try {
+                          const { sample } = await import("./demo");
+                          const next = await sample();
+                          await save(next, "Muat dataset simulasi");
+                          choose(of(next, "program")[0].id);
+                        } catch (e) {
+                          notify(String(e));
+                        } finally {
+                          working(false);
                         }
                       }}
                     >
-                      ↑
+                      {ui(busy ? "Membuat…" : "Muat simulasi 8 grup")}
                     </button>
                   )}
-                  <button onClick={() => void remove(r)}>Hapus</button>
-                </div>
-              ))}
-              <div className="tools-row">
-                <button
-                  disabled={page === 0}
-                  onClick={() => paginate(page - 1)}
-                >
-                  Sebelumnya
-                </button>
-                <span>
-                  {page + 1} / {Math.max(1, Math.ceil(rows.length / 10))}
-                </span>
-                <button
-                  disabled={(page + 1) * 10 >= rows.length}
-                  onClick={() => paginate(page + 1)}
-                >
-                  Berikutnya
-                </button>
               </div>
-            </article>
-          )}
-        </>
-      )}
-      {editing && (
-        <Editor
-          key={editing.id}
-          record={editing}
-          s={s}
-          save={save}
-          close={() => edit(null)}
-        />
-      )}
+              {[
+                "plant",
+                "department",
+                "person",
+                "standard",
+                "document",
+              ].includes(screen) && (
+                <>
+                  <MasterImport kind={screen as Kind} s={s} save={save} />
+                  {selectFilter(
+                    "status",
+                    "Status master",
+                    all.map((r) => [r.v.status, r.v.status]),
+                  )}
+                </>
+              )}
+              {["finding", "monitor", "group", "program"].includes(screen) && (
+                <details>
+                  <summary>{ui("Filter")}</summary>
+                  <div className="form-grid">
+                    {selectFilter("plant", "Plant", rowOptions("plant"))}
+                    {selectFilter("program", "Program", rowOptions("program"))}
+                    {selectFilter(
+                      "year",
+                      "Tahun",
+                      of(s, "program").map((r) => [
+                        r.v.start?.slice(0, 4) || "",
+                        r.v.start?.slice(0, 4) || "",
+                      ]),
+                    )}
+                    {selectFilter(
+                      "standard",
+                      "Standar",
+                      rowOptions("standard"),
+                    )}
+                    {["from", "to"].map((k) => (
+                      <Field
+                        key={k}
+                        name={ui(
+                          k === "from" ? "Periode mulai" : "Periode akhir",
+                        )}
+                      >
+                        <input
+                          type="date"
+                          value={filters[k] || ""}
+                          onChange={(e) => {
+                            filter({ ...filters, [k]: e.target.value });
+                            paginate(0);
+                          }}
+                        />
+                      </Field>
+                    ))}
+                    {["finding", "monitor"].includes(screen) && (
+                      <>
+                        {selectFilter("group", "Grup", rowOptions("group"))}
+                        {selectFilter(
+                          "department",
+                          "Departemen",
+                          rowOptions("department"),
+                        )}
+                        {selectFilter("pic", "PIC", rowOptions("person"))}
+                        {selectFilter(
+                          "auditor",
+                          "Auditor",
+                          rowOptions("person"),
+                        )}
+                        {selectFilter(
+                          "clause",
+                          "Klausul",
+                          of(s, "standard").map((x) => [
+                            x.v.clause,
+                            x.v.clause,
+                          ]),
+                        )}
+                        {selectFilter(
+                          "class",
+                          "Klasifikasi",
+                          s.classes.split(",").map((x) => [x, x]),
+                        )}
+                        {selectFilter(
+                          "status",
+                          "Status",
+                          [
+                            "Open",
+                            "In Progress",
+                            "Waiting Verification",
+                            "Closed",
+                          ].map((x) => [x, x]),
+                        )}
+                        {selectFilter("overdue", "Overdue", [
+                          ["Ya", "Ya"],
+                          ["Tidak", "Tidak"],
+                        ])}
+                      </>
+                    )}
+                  </div>
+                </details>
+              )}
+            </section>
+            {screen === "monitor" ? (
+              <>
+                <div className="ia-kpis">
+                  {[
+                    ["Total temuan", fs.length, ""],
+                    ["Temuan terbuka", fs.length - closed, "__open"],
+                    ["Temuan ditutup", closed, "Closed"],
+                    [
+                      "Lewat tenggat",
+                      fs.filter((f) => overdue(f, today)).length,
+                      "overdue",
+                    ],
+                  ].map(([label, n, key]) => (
+                    <button
+                      key={label}
+                      onClick={() => {
+                        change("finding");
+                        filter({
+                          ...filters,
+                          ...(key === "overdue"
+                            ? { overdue: "Ya" }
+                            : key
+                              ? { status: String(key) }
+                              : {}),
+                        });
+                        paginate(0);
+                      }}
+                    >
+                      <span>{ui(String(label))}</span>
+                      <strong>{n}</strong>
+                    </button>
+                  ))}
+                </div>
+                <div className="ia-metrics">
+                  {[
+                    ["NCR", fs.filter((f) => f.v.class === "NCR").length],
+                    [
+                      "Observasi",
+                      fs.filter((f) => f.v.class === "Observation").length,
+                    ],
+                    [
+                      "Pelaksanaan audit",
+                      gs.filter((g) => g.v.status === "Completed").length +
+                        "/" +
+                        gs.length,
+                    ],
+                    [
+                      "Tingkat penyelesaian",
+                      fs.length
+                        ? Math.round((100 * closed) / fs.length) + "%"
+                        : "—",
+                    ],
+                    [
+                      "Menunggu verifikasi",
+                      fs.filter((f) => f.v.status === "Waiting Verification")
+                        .length,
+                    ],
+                  ].map(([k, n]) => (
+                    <span key={k}>
+                      {ui(String(k))} <b>{n}</b>
+                    </span>
+                  ))}
+                </div>
+                {fs.length ? (
+                  <>
+                    <div className="chart-grid">
+                      {chart(ui("Temuan per grup"), (f) => names(s, f.v.group))}
+                      {chart(ui("Terbuka / ditutup"), (f) =>
+                        ui(f.v.status === "Closed" ? "Closed" : "Open"),
+                      )}
+                      {chart(ui("Departemen penanggung jawab"), (f) =>
+                        names(s, f.v.department),
+                      )}
+                      {chart(
+                        ui("Standar / klausul"),
+                        (f) => names(s, f.v.standard) || "—",
+                      )}
+                    </div>
+                    <div className="chart-grid">
+                      {(
+                        [
+                          ["Temuan terakhir", fs.slice(-4).reverse()],
+                          [
+                            "Lewat tenggat",
+                            fs
+                              .filter((f) => overdue(f, today))
+                              .sort((a, b) =>
+                                a.v.target.localeCompare(b.v.target),
+                              )
+                              .slice(0, 4),
+                          ],
+                        ] as const
+                      ).map(([title, list]) => (
+                        <article key={title} className="panel panel-pad">
+                          <h3>{ui(title)}</h3>
+                          {list.length ? (
+                            list.map((f) => (
+                              <button
+                                className="ia-recent"
+                                key={f.id}
+                                onClick={() => edit(f)}
+                              >
+                                {f.v.name}
+                                <small>{ui(f.v.status)}</small>
+                              </button>
+                            ))
+                          ) : (
+                            <p>{ui("Tidak ada temuan lewat tenggat.")}</p>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="panel panel-pad">
+                    <p>{ui("Belum ada temuan untuk ditampilkan.")}</p>
+                    <button onClick={() => goto("finding")}>
+                      {ui("Temuan audit")}
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <article className="panel">
+                <header className="panel-head">
+                  <strong>
+                    {rows.length} {ui("data")}
+                  </strong>
+                  <select
+                    aria-label={ui("Urutkan")}
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
+                  >
+                    <option value="Urutan audit">{ui("Urutan audit")}</option>
+                    <option value="name">{ui("Nama")}</option>
+                    <option value="status">{ui("Status")}</option>
+                    <option value="target">{ui("Target")}</option>
+                  </select>
+                </header>
+                {!rows.length && (
+                  <p className="empty">{ui("Belum ada data yang sesuai.")}</p>
+                )}
+                {screen === "finding" && rows.length > 0 ? (
+                  <div className="ia-table-scroll">
+                    <table className="ia-findings">
+                      <thead>
+                        <tr>
+                          {[
+                            ["department", "Departemen"],
+                            ["name", "Deskripsi temuan"],
+                            ["standard", "Standar / klausul"],
+                            ["pic", "PIC"],
+                            ["target", "Target selesai"],
+                            ["status", "Status"],
+                          ].map(([k, title]) => (
+                            <th
+                              key={k}
+                              aria-sort={
+                                sort === k
+                                  ? reverse
+                                    ? "descending"
+                                    : "ascending"
+                                  : "none"
+                              }
+                            >
+                              <button
+                                onClick={() => {
+                                  setReverse(sort === k && !reverse);
+                                  order(k);
+                                  paginate(0);
+                                }}
+                              >
+                                {ui(title)} ↕
+                              </button>
+                            </th>
+                          ))}
+                          <th>{ui("Aksi")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.slice(page * 10, page * 10 + 10).map((r) => (
+                          <tr key={r.id}>
+                            <td>{names(s, r.v.department)}</td>
+                            <td>{r.v.name}</td>
+                            <td>{names(s, r.v.standard) || "—"}</td>
+                            <td>{names(s, r.v.pic) || "—"}</td>
+                            <td>{r.v.target ? fmt(r.v.target) : "—"}</td>
+                            <td>
+                              <span
+                                className="ia-status"
+                                data-closed={r.v.status === "Closed"}
+                              >
+                                {ui(r.v.status)}
+                              </span>
+                            </td>
+                            <td>
+                              <button onClick={() => edit(r)}>
+                                {ui("Detail / edit")}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  rows.slice(page * 10, page * 10 + 10).map((r) => (
+                    <div className="period" key={r.id}>
+                      <div>
+                        <strong>
+                          {r.kind === "finding" ? "#" + r.v.seq + " · " : ""}
+                          {r.v.name}
+                        </strong>
+                        <small>
+                          {[
+                            r.v.class,
+                            r.v.date,
+                            r.v.start,
+                            ui(r.v.status),
+                            r.kind === "group" ? ui(groupStatus(s, r)) : "",
+                            overdue(r, today) ? "Overdue" : "",
+                            names(
+                              s,
+                              r.v.department || r.v.plant || r.v.program,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </div>
+                      <button onClick={() => edit(r)}>
+                        {ui("Detail / edit")}
+                      </button>
+                      {r.kind === "program" && (
+                        <details>
+                          <summary>{ui("Ruang program")}</summary>
+                          <div className="button-list">
+                            {(["group", "finding", "reports"] as const).map(
+                              (k) => (
+                                <button
+                                  key={k}
+                                  onClick={() => {
+                                    goto(k);
+                                    filter({ program: r.id });
+                                    choose(r.id);
+                                  }}
+                                >
+                                  {ui(screens[k])}
+                                </button>
+                              ),
+                            )}
+                            <button
+                              onClick={() => {
+                                goto("finding");
+                                filter({ program: r.id });
+                                choose(r.id);
+                              }}
+                            >
+                              {ui("CAPA")}
+                            </button>
+                            <button onClick={() => edit(r)}>
+                              {ui("Meeting Attendance")}
+                            </button>
+                          </div>
+                        </details>
+                      )}
+                      {["program", "group"].includes(r.kind) && (
+                        <button
+                          onClick={() =>
+                            void save(
+                              { ...s, rows: [...s.rows, ...duplicate(s, r)] },
+                              "Duplikat " + r.id,
+                            )
+                          }
+                        >
+                          {ui("Duplikat")}
+                        </button>
+                      )}
+                      {r.kind === "group" && (
+                        <button
+                          onClick={() => {
+                            const a = [...s.rows],
+                              i = a.indexOf(r),
+                              prev = groups(s, r.v.program)[
+                                groups(s, r.v.program).indexOf(r) - 1
+                              ];
+                            if (prev) {
+                              const j = a.indexOf(prev);
+                              [a[i], a[j]] = [a[j], a[i]];
+                              void save({ ...s, rows: a }, "Urutan grup");
+                            }
+                          }}
+                        >
+                          ↑
+                        </button>
+                      )}
+                      <button onClick={() => void remove(r)}>
+                        {ui("Hapus")}
+                      </button>
+                    </div>
+                  ))
+                )}
+                <div className="tools-row">
+                  <button
+                    disabled={page === 0}
+                    onClick={() => paginate(page - 1)}
+                  >
+                    {ui("Sebelumnya")}
+                  </button>
+                  <span>
+                    {page + 1} / {Math.max(1, Math.ceil(rows.length / 10))}
+                  </span>
+                  <button
+                    disabled={(page + 1) * 10 >= rows.length}
+                    onClick={() => paginate(page + 1)}
+                  >
+                    {ui("Berikutnya")}
+                  </button>
+                </div>
+              </article>
+            )}
+          </>
+        )}
+        {editing && (
+          <Editor
+            key={editing.id}
+            record={editing}
+            s={s}
+            save={save}
+            close={() => edit(null)}
+          />
+        )}
+      </main>
     </div>
   );
 }

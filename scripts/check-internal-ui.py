@@ -16,11 +16,13 @@ try:
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto("http://localhost:4192/AMS-staging/#/internal")
+        page.get_by_role("button",name="Switch to Bahasa Indonesia").click()
         page.locator('input[type=password]').fill("synthetic-review-only")
         page.get_by_role("button", name="Buat ruang audit").click()
         page.get_by_role("button", name="Muat simulasi 8 grup").click()
         page.get_by_role("button", name="Monitoring",exact=True).click()
-        expect(page.locator(".ia-kpis")).to_contain_text("100%")
+        expect(page.locator(".ia-kpis button")).to_have_count(4)
+        expect(page.locator(".ia-metrics")).to_contain_text("100%")
         if os.getenv('AMS_REVIEW_ASSETS'):
             page.screenshot(path="docs/internal-audit/monitoring.png")
         page.get_by_role("button", name="Dokumen & laporan", exact=True).click()
@@ -63,6 +65,7 @@ try:
         assert "Audit internal simulasi" not in backup_path.read_text()
         restored=browser.new_page()
         restored.goto("http://localhost:4192/AMS-staging/#/internal")
+        restored.get_by_role("button",name="Switch to Bahasa Indonesia").click()
         restored.locator("input[type=password]").fill("synthetic-review-only")
         restored.locator("input[type=file]").set_input_files(backup_path)
         restored.get_by_role("button",name="Arsip audit",exact=True).click()
