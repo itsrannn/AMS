@@ -75,6 +75,12 @@ try:
             dm.locator("form input[required]").nth(1).fill("Synthetic " + number)
             dm.get_by_role("button", name="Simpan", exact=True).click()
             expect(dm.locator("form")).to_have_count(0)
+        dm.get_by_role("button", name="+ Dokumen", exact=True).click()
+        dm.locator("form input[required]").nth(0).fill(" fr-test- 100 ")
+        dm.locator("form input[required]").nth(1).fill("Duplicate")
+        dm.get_by_role("button", name="Simpan", exact=True).click()
+        expect(dm.get_by_role("alert")).to_contain_text("sudah terdaftar")
+        dm.get_by_role("button", name="Batal", exact=True).click()
         page.get_by_role("button", name="Peta hubungan",exact=True).click()
         for source, target in [("SOP-TEST-100","WI-TEST-100"),("WI-TEST-100","FR-TEST-100")]:
             dm.get_by_label("Dokumen fokus").select_option(label=source + " · Synthetic " + source)

@@ -1,3 +1,4 @@
+import {checkDocumentNumbers} from "../documents/identity";
 import { useSyncExternalStore } from "react";
 import type { Store } from "./model";
 let data: Store | null = null,
@@ -44,6 +45,7 @@ export async function commit(previous: Store, next: Store, action: string) {
     throw Error(
       "Data berubah atau sedang disimpan. Muat ulang sebelum menyimpan.",
     );
+  checkDocumentNumbers(previous.rows, next.rows);
   pending = true;
   try {
     const value = {

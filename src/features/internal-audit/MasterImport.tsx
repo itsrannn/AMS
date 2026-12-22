@@ -1,3 +1,4 @@
+import {checkDocumentNumbers} from "../documents/identity";
 import { useAuditLanguage } from "./language";
 import { useRef, useState } from "react";
 import {
@@ -68,6 +69,7 @@ export function MasterImport({
         if (existing) next.rows[next.rows.indexOf(existing)] = item;
         else next.rows.push(item);
       }
+      if(kind==="document") checkDocumentNumbers(s.rows,next.rows);
       pending.forEach((r) => validate(next, r));
       if (
         pending.length &&

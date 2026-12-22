@@ -1,3 +1,4 @@
+import {documentKey} from "./identity";
 import {useAuditLanguage} from "../internal-audit/language";
 import { useState } from "react";
 import type { Props, Doc } from "./model";
@@ -14,7 +15,7 @@ function download(blob: Blob, name: string) {
 const key = (s: string) => s.trim().toUpperCase();
 const columns = ["Nomor dokumen", "Nama dokumen", "Departemen", "Revisi"];
 
-async function readExcel(file: File, current: Doc[]) {
+async function readExcel(file: File, current: Doc[], ui:(key:string)=>string) {
   const Excel = (await import("exceljs")).default;
   const book = new Excel.Workbook();
   await book.xlsx.load(await file.arrayBuffer());
@@ -22,17 +23,17 @@ async function readExcel(file: File, current: Doc[]) {
   if (!sheet) throw Error("Lembar kerja kosong.");
   const headers = new Map<string, number>();
   sheet.getRow(1).eachCell((c, i) => headers.set(key(c.text), i));
-  const indexes = columns.map(c => headers.get(key(c)));
+  const indexes = columns.map((c,i) => headers.get(key(c)) ?? headers.get(["NUMBER","NAME","DEPARTMENT","REVISION"][i]));
   if (!indexes[0] || !indexes[1]) throw Error("Baris pertama harus memuat Nomor dokumen dan Nama dokumen.");
-  const codes = new Set(current.map(d => key(d.code)));
+  const codes = new Set(current.map(d => documentKey(d.code)));
   const rows: Doc[] = [];
   sheet.eachRow((row, i) => {
     if (i === 1) return;
     const [code, title, dept, rev] = indexes.map(n => n ? row.getCell(n).text.trim() : "");
     if (!code && !title && !dept && !rev) return;
     if (!code || !title) throw Error("Nomor atau nama kosong di baris " + i);
-    if (codes.has(key(code))) throw Error("Nomor ganda di baris " + i + " • " + code);
-    codes.add(key(code));
+    if (codes.has(documentKey(code))) throw Error(ui("Nomor ganda di baris")+" " + i + " • " + code);
+    codes.add(documentKey(code));
     rows.push({ id: crypto.randomUUID(), code, title, dept, rev });
   });
   if (!rows.length) throw Error("Tidak ada dokumen untuk diimpor.");
@@ -71,7 +72,7 @@ export default function Registry({w,save,select}: Props) {
   async function commit(d: Doc) {
     const doc = {...d, code:d.code.trim(), title:d.title.trim()};
     if (!doc.code || !doc.title) throw Error("Isi nomor dan nama dokumen.");
-    if (w.docs.some(x => x.id !== doc.id && key(x.code) === key(doc.code))) throw Error("Nomor dokumen sudah terdaftar.");
+    if (w.docs.some(x => x.id !== doc.id && documentKey(x.code) === documentKey(doc.code))) throw Error(ui("Nomor dokumen sudah terdaftar.")+" "+doc.code);
     const docs = doc.id ? w.docs.map(x => x.id === doc.id ? doc : x) : [{...doc,id:crypto.randomUUID()}, ...w.docs];
     await save({...w, docs});
     edit(null);
@@ -90,7 +91,7 @@ export default function Registry({w,save,select}: Props) {
       <input aria-label={ui("Impor Excel")} type="file" accept=".xlsx" disabled={busy} onChange={e => {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (file) void run(async () => stage(await readExcel(file, w.docs)));
+        if (file) void run(async () => stage(await readExcel(file, w.docs, ui)));
       }}/>
     </details>}
     {!!preview.length && <div>

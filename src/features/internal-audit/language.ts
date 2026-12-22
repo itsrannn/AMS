@@ -229,6 +229,8 @@ const id: Record<string, string> = {
   Monitoring: "Monitoring",
 };
 const documentEn:Record<string,string>={
+  "Nomor dokumen sudah terdaftar.":"Document number already registered.",
+  "Nomor ganda di baris":"Duplicate document number in row",
   "dokumen": "documents",
   "relasi": "relationships",
   "pemetaan diperiksa": "mappings verified",
