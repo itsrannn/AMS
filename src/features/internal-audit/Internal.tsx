@@ -1,3 +1,4 @@
+import {CloudPanel} from "./CloudPanel";
 import Documents from "../documents/Documents";
 import { guestSpace, guestPassphrase, currentSpace, chooseSpace, spaces } from "./vault";
 import { TemplateLibrary } from "./TemplateLibrary";
@@ -316,6 +317,7 @@ function Workspace({ s }: { s: Store }) {
         ) : screen === "settings" ? (
           <section className="panel panel-pad">
             <h2>{ui("Pengaturan & riwayat")}</h2>
+            {import.meta.env.MODE==="staging" && guestSpace() && <CloudPanel/>}
             <Field name={ui("Perusahaan")}>
               <input
                 value={company}
