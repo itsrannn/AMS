@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Network,
   ShieldCheck,
   LayoutDashboard,
   CalendarDays,
@@ -62,6 +63,7 @@ const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const storage = () => localAdapter(window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
+  if (path === "documents" && import.meta.env.MODE === "staging") return "documents";
   if ((path === "internal" || path === "internal/templates") && import.meta.env.MODE === "staging")
     return "internal";
   return path === "dashboard" || path === "settings" ? path : "planning";
@@ -179,7 +181,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title =
+  const title = page === "documents" ? t("Document Management","Manajemen Dokumen") :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -255,7 +257,7 @@ export function App() {
             </div>
             <div>
               <strong>AMS</strong>
-              <small>Audit Management System</small>
+              <small>Integrated Management System</small>
             </div>
           </div>
           <div className="nav-group">{t("Workspace", "Ruang kerja")}</div>
@@ -289,6 +291,7 @@ export function App() {
                   </span>
                 </div>
               ))}
+          {import.meta.env.MODE === "staging" && nav("documents", Network, t("Documents","Dokumen"))}
           <div className="nav-bottom">
             {nav("settings", Gear, t("Settings", "Pengaturan"))}
             <button
@@ -356,7 +359,7 @@ export function App() {
                 </div>
                 <h1>{title}</h1>
                 <p>
-                  {page === "internal"
+                  {page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
                         "Programs, findings and audit reports.",
                         "Program, temuan, dan laporan audit.",
@@ -377,7 +380,7 @@ export function App() {
                           )}
                 </p>
               </div>
-              {page !== "internal" && page !== "settings" && (
+              {page !== "documents" && page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -405,9 +408,9 @@ export function App() {
                 )}
               </Notice>
             )}
-            {page === "internal" ? (
+            {page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
-                <Internal />
+                <Internal documents={page === "documents"} />
               </Suspense>
             ) : page === "settings" ? (
               <Settings />

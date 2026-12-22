@@ -39,6 +39,7 @@ export type Archive = {
   snapshot: string;
 };
 export type Store = {
+  mapping?: import("../documents/model").Meta;
   version: 1;
   rows: Row[];
   files: FileRec[];

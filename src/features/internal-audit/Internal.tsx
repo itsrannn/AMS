@@ -1,3 +1,5 @@
+import Documents from "../documents/Documents";
+import { currentSpace, chooseSpace, spaces } from "./vault";
 import { TemplateLibrary } from "./TemplateLibrary";
 import { useAuditLanguage } from "./language";
 import { MasterImport } from "./MasterImport";
@@ -34,7 +36,9 @@ const screens = {
   archives: "Arsip audit",
   settings: "Pengaturan modul",
 };
-export default function Internal() {
+export default function Internal({documents=false}:{documents?:boolean}) {
+  const [space,setSpace]=useState(currentSpace);
+  const [options,setOptions]=useState<string[]>([]);
   const { ui } = useAuditLanguage();
   const s = useAuditStore(),
     { t } = useApp();
@@ -43,10 +47,12 @@ export default function Internal() {
     [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
   useEffect(() => {
-    readEnvelope()
-      .then((v) => setHas(!!v))
+    let live=true;
+    Promise.all([readEnvelope(),spaces()])
+      .then(([v,list]) => {if(live){setHas(!!v);setOptions(list)}})
       .catch(() => setErr("Penyimpanan browser tidak tersedia."));
-  }, [s]);
+    return ()=>{live=false};
+  }, [s,space]);
   async function login(backup?: File) {
     setBusy(true);
     try {
@@ -65,7 +71,7 @@ export default function Internal() {
       setBusy(false);
     }
   }
-  if (s) return <Workspace s={s} />;
+  if (s) return documents ? <Documents s={s}/> : <Workspace s={s} />;
   return (
     <section className="panel panel-pad">
       <h2>{t("Administrator access", "Akses administrator")}</h2>
@@ -75,6 +81,20 @@ export default function Internal() {
           "Staging untuk data sintetis. File dienkripsi di browser ini. Data perusahaan memerlukan backend privat yang disetujui.",
         )}
       </Notice>
+      <label>Workspace audit & dokumen
+        <select disabled={busy} value={space} onChange={e=>{
+          let v=e.target.value;
+          if(v==="+"){
+            const name=prompt("Alias lokal (terlihat sebelum login)")?.trim();
+            if(!name)return;
+            v="ws:"+name;
+          }
+          setHas(null);setPass("");setErr("");chooseSpace(v);setSpace(v)
+        }}>
+          {[...new Set(["admin",...options,space])].map(k=><option key={k} value={k}>{k==="admin"?"Default":k.slice(3)}</option>)}
+          <option value="+">+ Workspace baru</option>
+        </select>
+      </label>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -231,6 +251,7 @@ function Workspace({ s }: { s: Store }) {
     edit({ id: uid(), kind: k, v });
   }
   async function remove(r: Row) {
+    if (r.kind==="document" && s.mapping && (s.mapping.checked.includes(r.id)||s.mapping.attachments[r.id]||s.mapping.links.some(l=>l.from===r.id||l.to===r.id)||s.mapping.projects.some(p=>p.scope.includes(r.id))||s.mapping.assessments.some(a=>a.source===r.id||a.items.some(i=>i.path.includes(r.id))))) return notify("Dokumen terhubung. Gunakan status Obsolete.");
     if (!confirm("Hapus " + r.v.name + "?")) return;
     if (
       s.rows.some((x) =>
@@ -518,6 +539,7 @@ function Workspace({ s }: { s: Store }) {
                         working(true);
                         try {
                           const { sample } = await import("./demo");
+                          if(s.mapping || s.rows.length) throw Error("Gunakan workspace kosong untuk simulasi.");
                           const next = await sample();
                           await save(next, "Muat dataset simulasi");
                           choose(of(next, "program")[0].id);

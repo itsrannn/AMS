@@ -1,4 +1,4 @@
-# AMS — Audit Management System
+# AMS — Integrated Management System Platform
 
 A browser-based planning workspace for an internal manufacturing auditor. Phase 1 covers the interactive unannounced audit (UNA) planner. The initial screen shows a **sample plan** with an audit on 23–24 November 2026. Use **Settings → Reset planning** to start a site plan. The sample contains fictional exclusions and no company records.
 
@@ -131,3 +131,10 @@ Old backups open in surveillance mode and retain any previously entered official
 ## Internal Audit (staging)
 
 Open **Internal Audit** in the staging sidebar. Create a local administrator vault, then select **Program audit → Muat simulasi 8 grup**. Choose **Monitoring** for live totals and **Dokumen & laporan** to preview, download, sign or finalize a program. The development vault is encrypted and intended for synthetic test records. See the [mapping, architecture, setup and release checklist](docs/internal-audit/implementation.md), [dashboard preview](docs/internal-audit/monitoring.png) and [generated synthetic report](docs/internal-audit/simulasi.pdf).
+
+## Documents on staging
+Build with vite build --mode staging. Open #/documents. Pick a local workspace alias (visible before unlock), or keep Default to read the existing admin vault. Internal Audit and Documents share the same encrypted browser vault per workspace. UNA planning remains independent. Lock before switching. Use synthetic records only. Export encrypted backups in Internal Audit settings. Spreadsheet export contains only registry metadata.
+
+Register records by number and title or import the first worksheet using Nomor dokumen and Nama dokumen. Use Peta hubungan to record source → target, then open either end. Paths show one shortest route per connected record, including lateral references. They do not assert hierarchy or require automatic revision. Confirm mapping separately from project completion. Start a new impact assessment after changing relationships. File attachments increase the size of every encrypted save.
+
+Smoke test with two empty workspaces. Register a form, WI and SOP, link WI → form and SOP → WI. Verify reverse navigation from form, open an assessment, reload and unlock, verify decisions, and check the other workspace remains empty. Check a finding linked to a registry record survives a number change.

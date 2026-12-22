@@ -21,8 +21,12 @@ const db = () =>
       d.createObjectStore("vault");
     },
   });
+let active = "admin";
+export const currentSpace = () => active;
+export const spaces = async () => (await (await db()).getAllKeys("vault")).map(String);
+export function chooseSpace(id:string){active=id}
 export const readEnvelope = async () =>
-  (await (await db()).get("vault", "admin")) as Envelope | undefined;
+  (await (await db()).get("vault", active)) as Envelope | undefined;
 async function derive(pass: string, salt: string) {
   const k = await crypto.subtle.importKey(
     "raw",
@@ -40,6 +44,7 @@ async function derive(pass: string, salt: string) {
   );
 }
 export async function unlock(pass: string, backup?: Envelope) {
+  const keyId = active;
   const existing = await readEnvelope(),
     envelope = backup || existing;
   if (!envelope && pass.length < 12)
@@ -76,7 +81,7 @@ export async function unlock(pass: string, backup?: Envelope) {
     );
     const connection = await db(),
       tx = connection.transaction("vault", "readwrite");
-    const prev = await tx.store.get("admin");
+    const prev = await tx.store.get(keyId);
     if ((prev?.revision || 0) !== revision) {
       tx.abort();
       throw Error("Data berubah di tab lain. Kunci dan buka kembali.");
@@ -89,7 +94,7 @@ export async function unlock(pass: string, backup?: Envelope) {
         revision: revision + 1,
         data: base64(new Uint8Array(cipher)),
       },
-      "admin",
+      keyId,
     );
     await tx.done;
     revision++;
