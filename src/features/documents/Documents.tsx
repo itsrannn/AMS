@@ -53,7 +53,8 @@ export default function Documents({s}:{s:Store}){
  const props={w,select,save};
  const doc=w.docs.find(d=>d.id===id);
  const names=new Map(w.docs.map(d=>[d.id,d.code||d.title]));
- const paths=trace(w,id);
+ const paths=useMemo(()=>trace(w,id),[w,id]);
+ const indirect=[...paths].filter(([,path])=>path.length>2);
  const links=w.links.filter(l=>l.from===id||l.to===id);
  const checked=w.checked.includes(id);
  function apply(next:Workspace){
@@ -89,9 +90,9 @@ export default function Documents({s}:{s:Store}){
  {links.map((l,i)=><div className="dm-row" key={i}><button onClick={()=>select(l.from)}>{names.get(l.from)}</button> → {ui(l.kind)} → <button onClick={()=>select(l.to)}>{names.get(l.to)}</button>{l.note}
  <button onClick={()=>{if(confirm(ui("Hapus hubungan ini?")))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>{ui("Lepas")}</button></div>)}
  <h3>{ui("Jalur tidak langsung")}</h3>
- <p>{ui("Garis menunjukkan koneksi dua arah untuk penelusuran. Periksa jenis hubungan sebelum menyimpulkan dampak.")}</p>
- {[...paths].filter(([,path])=>path.length>2).map(([k,path])=><div className="dm-row" key={k}>{path.map((x,i)=><span key={x}>{i>0?" ── ":""}<button title={w.docs.find(d=>d.id===x)?.title} onClick={()=>select(x)}>{names.get(x)}</button></span>)}</div>)}
- {!paths.size&&<p>{ui(checked?"Tidak ada hubungan yang tercatat.":"Belum ada data hubungan.")}</p>}
+ {!indirect.length&&<p>{t("No indirect paths.","Tidak ada jalur tidak langsung.")}</p>}
+ {indirect.map(([k,path])=><div className="dm-row" key={k}>{path.map((x,i)=><span key={x}>{i>0?" ── ":""}<button title={w.docs.find(d=>d.id===x)?.title} onClick={()=>select(x)}>{names.get(x)}</button></span>)}</div>)}
+
  <h3>{ui("Temuan audit & CAPA")}</h3>
  {of(s,"finding").filter(f=>ids(f.v.documents).includes(id)).map(f=><p key={f.id}>{f.v.name} · {f.v.status} · {f.v.action}</p>)}
  <div className="dm-row"><a href="#/internal">{ui("Buka Audit Internal")}</a><button onClick={()=>changeTab(3)}>{ui("Kaji dampak revisi")}</button></div>

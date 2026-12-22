@@ -20,3 +20,6 @@ Visual map starts with search. Center the focus, upstream above, lateral beside,
 ## Review and impact
 Create project with name, description, scoped departments/types/IDs, assignments and dates. Review file, links and notes, then Keep, Revise, Obsolete or Further Evaluation. Save progress and resume last item. Calculate completed / scoped records separately from verified mappings. Handle empty scope.
 Revision → describe change → trace candidates with paths → decide No Impact, Review Required, Revision Required or Pending → assign actions → verify → close. Deduplicate candidates, preserve history and never revise neighbors automatically. Admin audit detail connects standards, document IDs, evidence, CAPA and assessments.
+
+## Directional scope
+Use the same walk for indirect paths, graph counts and new impact assessments. From focus, follow ancestors only upward (stop at the manual) and descendants only downward. Never turn via a shared parent or child. Include explicitly linked lateral neighbors without expanding their branches. Focusing a manual starts a fresh downward walk. Retain saved assessments as historical snapshots.

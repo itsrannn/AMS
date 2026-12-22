@@ -5,6 +5,6 @@ it("finds reverse paths, ignores cycles and missing edges",()=>{
  const p=trace(w,"FR");
  expect(p.size).toBe(3);
  expect(p.get("SOP")).toEqual(["FR","WI","SOP"]);
- expect(p.get("Manual")).toEqual(["FR","WI","Manual"]);
+ expect(p.get("Manual")).toEqual(["FR","WI","SOP","Manual"]);
  expect(trace(w,"Other").size).toBe(0);
 });

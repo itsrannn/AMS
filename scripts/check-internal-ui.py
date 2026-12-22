@@ -108,6 +108,7 @@ try:
         dm.locator('[data-node="FR-TEST-100"]').click()
         expect(dm.locator('[data-node="FR-TEST-100"]')).to_have_attribute("aria-pressed","true")
         expect(dm.locator('[data-node="SOP-TEST-100"]')).to_have_attribute("data-level","-2")
+        expect(dm.locator('[data-node="WI-TEST-200"]')).to_have_count(0)
         dm.get_by_role("button",name="Matriks hubungan",exact=True).click()
         expect(dm.get_by_role("table")).to_contain_text("WI-TEST-200")
         with page.expect_download() as matrix:
