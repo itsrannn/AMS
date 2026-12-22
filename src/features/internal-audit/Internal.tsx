@@ -539,7 +539,7 @@ function Workspace({ s }: { s: Store }) {
                         working(true);
                         try {
                           const { sample } = await import("./demo");
-                          if(s.mapping || s.rows.length) throw Error("Gunakan workspace kosong untuk simulasi.");
+                          if(s.mapping || s.rows.some(row=>row.kind!=="template") || s.files.length || s.archives.length) throw Error("Gunakan workspace kosong untuk simulasi.");
                           const next = await sample();
                           await save(next, "Muat dataset simulasi");
                           choose(of(next, "program")[0].id);

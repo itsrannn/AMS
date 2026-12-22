@@ -70,6 +70,23 @@ try:
         restored.locator("input[type=file]").set_input_files(backup_path)
         restored.get_by_role("button",name="Arsip audit",exact=True).click()
         expect(restored.get_by_text("Audit internal simulasi · v1")).to_be_visible()
+        # Exercise the shared vault and reverse form lookup in the staging bundle.
+        page.goto("http://localhost:4192/AMS-staging/#/documents")
+        dm = page.locator(".dm")
+        for number in ["FR-TEST-100", "WI-TEST-100", "SOP-TEST-100"]:
+            dm.get_by_role("button", name="+ Dokumen", exact=True).click()
+            dm.locator("form input[required]").nth(0).fill(number)
+            dm.locator("form input[required]").nth(1).fill("Synthetic " + number)
+            dm.get_by_role("button", name="Simpan", exact=True).click()
+            expect(dm.locator("form")).to_have_count(0)
+        dm.get_by_role("button", name="Peta hubungan").click()
+        for source, target in [("SOP-TEST-100","WI-TEST-100"),("WI-TEST-100","FR-TEST-100")]:
+            dm.get_by_label("Dokumen fokus").select_option(label=source + " · Synthetic " + source)
+            dm.get_by_label("Dokumen terkait").select_option(label=target + " · Synthetic " + target)
+            dm.get_by_role("button", name="Tambah hubungan").click()
+            expect(dm.get_by_role("button", name="Lepas", exact=True)).to_have_count(1 if source.startswith("SOP") else 2)
+        dm.get_by_label("Dokumen fokus").select_option(label="FR-TEST-100 · Synthetic FR-TEST-100")
+        expect(dm.get_by_role("button", name="SOP-TEST-100", exact=True)).to_be_visible()
         assert not errors, errors
         browser.close()
         print("PASS: private workspace, synthetic program, monitoring, PDF final, snapshot, reopen, mobile and unlock.")
