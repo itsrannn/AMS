@@ -21,10 +21,14 @@ const db = () =>
       d.createObjectStore("vault");
     },
   });
-let active = "admin";
+let active = import.meta.env.MODE === "staging" ? sessionStorage.getItem("ams.staging.workspace") || "demo:Default" : "admin";
+export const guestSpace = () => active.startsWith("demo:");
+// Public demo key: convenience only, not protection for company data.
+export const guestPassphrase = "ams-public-staging-demo-only";
+export const spaceLabel = (id:string) => id === "admin" ? "Legacy Default" : id.slice(id.indexOf(":")+1);
 export const currentSpace = () => active;
 export const spaces = async () => (await (await db()).getAllKeys("vault")).map(String);
-export function chooseSpace(id:string){active=id}
+export function chooseSpace(id:string){active=id; if(import.meta.env.MODE==="staging") sessionStorage.setItem("ams.staging.workspace",id)}
 export const readEnvelope = async () =>
   (await (await db()).get("vault", active)) as Envelope | undefined;
 async function derive(pass: string, salt: string) {

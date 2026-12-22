@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Network,
+  Files, GitCompare, Database, ListChecks, ChevronDown, FileText, Users, Building2, Archive,
   ShieldCheck,
   LayoutDashboard,
   CalendarDays,
@@ -59,14 +60,17 @@ import {
 } from "../features/una-planning/Overview";
 import { Settings } from "./Settings";
 import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
+const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspacePicker})));
+const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
+const staging=import.meta.env.MODE==="staging";
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const storage = () => localAdapter(window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
-  if (path === "documents" && import.meta.env.MODE === "staging") return "documents";
-  if ((path === "internal" || path === "internal/templates") && import.meta.env.MODE === "staging")
+  if ((path === "documents" || path.startsWith("documents/")) && staging) return "documents";
+  if ((path === "internal" || path.startsWith("internal/")) && import.meta.env.MODE === "staging")
     return "internal";
-  return path === "dashboard" || path === "settings" ? path : "planning";
+  return path === "dashboard" || path === "settings" ? path : !path && staging ? "dashboard" : "planning";
 }
 function initial() {
   try {
@@ -89,6 +93,8 @@ export function App() {
     ),
     [message, notify] = useState(""),
     [storageError, setStorageError] = useState(loaded.error);
+  const [activePath,setActivePath]=useState(()=>location.hash.slice(2)|| (staging?"dashboard":"planning"));
+  const [auditMenu,setAuditMenu]=useState(true),[masterMenu,setMasterMenu]=useState(()=>/^#\/internal\/(plant|department|person|standard|document)$/.test(location.hash));
   const [saved, setSaved] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const m = useMemo(() => calculate(p, scenario), [p, scenario]);
@@ -151,12 +157,16 @@ export function App() {
   function go(next: Page) {
     location.hash = "/" + next;
     setPage(next);
+    setActivePath(next);
     setDrawer(false);
     window.scrollTo(0, 0);
   }
   useEffect(() => {
     const fn = () => {
       setPage(route());
+      const path=location.hash.slice(2)||"dashboard";setActivePath(path);
+      if(/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
+      if(/^internal\/(plant|department|person|standard|document)$/.test(path))setMasterMenu(true);
       setDrawer(false);
     };
     window.addEventListener("hashchange", fn);
@@ -181,7 +191,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = page === "documents" ? t("Document Management","Manajemen Dokumen") :
+  const title = page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -211,6 +221,10 @@ export function App() {
       <span>{name}</span>
     </button>
   );
+  const childNav=(path:string,Icon:typeof Gear,name:string)=>{
+    const selected=activePath===path||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
+    return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.hash="/"+path;setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
+  };
   return (
     <Context.Provider
       value={{
@@ -260,6 +274,39 @@ export function App() {
               <small>Integrated Management System</small>
             </div>
           </div>
+          {staging ? <>
+          <div className="ams-nav-scroll">
+            {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
+            <div className="nav-group">{t("Audit Management","Manajemen Audit")}</div>
+            <button className="nav group-toggle" aria-expanded={auditMenu} onClick={()=>{setAuditMenu(!auditMenu);if(collapsed)collapse(false)}}><ClipboardList/><span>{t("Internal Audit","Audit Internal")}</span><ChevronDown size={13}/></button>
+            {auditMenu&&<>
+              {childNav("internal/program", ClipboardList,t("Audit Program","Program audit"))}
+              {childNav("internal/group", CalendarDays,t("Audit Execution","Jadwal & grup audit"))}
+              {childNav("internal/finding", ListChecks,t("Findings & CAPA","Temuan audit"))}
+              {childNav("internal/monitor", ChartColumn,t("Monitoring","Monitoring"))}
+              {childNav("internal/reports", FileText,t("Reports","Dokumen & laporan"))}
+              {childNav("internal/archives", Archive,t("Archives","Arsip audit"))}
+            </>}
+            {nav("planning",CalendarDays,t("External Audit / UNA","Audit Eksternal / UNA"))}
+            <div className="nav-group">{t("Document Management","Manajemen Dokumen")}</div>
+            {childNav("documents",Files,t("Document Register","Master dokumen"))}
+            {childNav("documents/mapping",Network,t("Document Mapping","Peta hubungan"))}
+            {childNav("documents/review",ListChecks,t("Review Projects","Proyek review"))}
+            {childNav("documents/impact",GitCompare,t("Revision Impact","Dampak revisi"))}
+            <div className="nav-group">{t("Administration","Administrasi")}</div>
+            <button className="nav group-toggle" aria-expanded={masterMenu} onClick={()=>{setMasterMenu(!masterMenu);if(collapsed)collapse(false)}}><Database/><span>{t("Master Data","Data induk")}</span><ChevronDown size={13}/></button>
+            {masterMenu&&<>
+              {childNav("internal/plant",Building2,t("Plants","Plant"))}
+              {childNav("internal/department",Database,t("Departments","Departemen"))}
+              {childNav("internal/person",Users,t("Personnel","Personel"))}
+              {childNav("internal/standard",FileText,t("Standards & Clauses","Standar & klausul"))}
+              {childNav("internal/document",Files,t("Document Metadata","Prosedur & dokumen"))}
+            </>}
+            {childNav("internal/templates",FileText,t("Template Library","Template dokumen"))}
+            {childNav("internal/settings",Gear,t("Workspace Settings","Pengaturan modul"))}
+          </div>
+          <Suspense fallback={null}><WorkspacePicker/></Suspense>
+          </> : <>
           <div className="nav-group">{t("Workspace", "Ruang kerja")}</div>
           {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
           {nav("planning", CalendarDays, t("UNA Planning", "Perencanaan UNA"))}
@@ -292,6 +339,7 @@ export function App() {
                 </div>
               ))}
           {import.meta.env.MODE === "staging" && nav("documents", Network, t("Documents","Dokumen"))}
+          </>}
           <div className="nav-bottom">
             {nav("settings", Gear, t("Settings", "Pengaturan"))}
             <button
@@ -408,6 +456,7 @@ export function App() {
                 )}
               </Notice>
             )}
+            {staging && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
             {page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
                 <Internal documents={page === "documents"} />

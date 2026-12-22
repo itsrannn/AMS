@@ -1,7 +1,7 @@
-import {useMemo,useState} from "react";
+import {useMemo,useState,useEffect} from "react";
 import {of,ids,type Store,type Row} from "../internal-audit/model";
-import {base64,bytes,currentSpace} from "../internal-audit/vault";
-import {commit,lock} from "../internal-audit/session";
+import {base64,bytes} from "../internal-audit/vault";
+import {commit} from "../internal-audit/session";
 import {trace,type Workspace,type Meta} from "./model";
 import Registry from "./Registry";
 import Review from "./Review";
@@ -16,12 +16,18 @@ function read(s:Store):Workspace{
     file:f?new File([bytes(f.data)],f.name,{type:f.type}):undefined}
  })}
 }
+import {useAuditLanguage} from "../internal-audit/language";
+const docRoutes=["","/mapping","/review","/impact"];
+function tabFromHash(){return Math.max(0,docRoutes.indexOf(location.hash.slice("#/documents".length)))}
 const tabs=["Master dokumen","Peta hubungan","Proyek review","Dampak revisi"];
 export default function Documents({s}:{s:Store}){
  const w=useMemo(()=>read(s),[s]);
- const [tab,setTab]=useState(0),[focus,setFocus]=useState(""),[error,report]=useState("");
+ const {ui}=useAuditLanguage();
+ const [tab,setTab]=useState(tabFromHash),[focus,setFocus]=useState(""),[error,report]=useState("");
  const id=focus||w.docs[0]?.id||"";
- function select(next:string){setFocus(next);setTab(1)}
+ function changeTab(i:number){setTab(i);location.hash="/documents"+docRoutes[i]}
+ useEffect(()=>{const fn=()=>{if(location.hash.startsWith("#/documents"))setTab(tabFromHash())};window.addEventListener("hashchange",fn);return()=>window.removeEventListener("hashchange",fn)},[]);
+ function select(next:string){setFocus(next);changeTab(1)}
  async function save(next:Workspace){
   const attachments={...s.mapping?.attachments};
   const old=new Map(s.rows.map(r=>[r.id,r]));
@@ -48,17 +54,14 @@ export default function Documents({s}:{s:Store}){
   report("");void save(next).catch(e=>report(String(e)))
  }
  return <section className="dm">
- <div className="dm-row"><strong>{currentSpace()==="admin"?"Default":currentSpace().slice(3)}</strong>
- <span>{w.docs.length} dokumen · {w.links.length} relasi · {w.checked.length} pemetaan diperiksa</span>
- <button onClick={lock}>Kunci / ganti workspace</button></div>
- <div className="dm-row">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>{setTab(i);report("")}}>{t}</button>)}</div>
+ <div className="dm-row"><span>{w.docs.length} {ui("dokumen")} · {w.links.length} {ui("relasi")} · {w.checked.length} {ui("pemetaan diperiksa")}</span></div>
  {error&&<p role="alert">{error}</p>}
- {tab===0?<Registry {...props}/>:tab>1?<Review key={tab} {...props} id={id} impact={tab===3}/>:!doc?<p>Daftarkan dokumen terlebih dahulu.</p>:<>
+ {tab===0?<Registry {...props}/>:tab>1?<Review key={tab} {...props} id={id} impact={tab===3}/>:!doc?<p>{ui("Daftarkan dokumen terlebih dahulu.")}</p>:<>
  <section className="dm-card" key={id}>
- <select aria-label="Dokumen fokus" value={id} onChange={e=>select(e.target.value)}>{w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
+ <select aria-label={ui("Dokumen fokus")} value={id} onChange={e=>select(e.target.value)}>{w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
  <h2>{doc.code} · {doc.title}</h2>
- <div className="dm-row"><span>{checked?"Pemetaan diperiksa":"Pemetaan belum diperiksa"}</span>
- <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{checked?"Buka kembali":"Tandai sudah diperiksa"}</button></div>
+ <div className="dm-row"><span>{ui(checked?"Pemetaan diperiksa":"Pemetaan belum diperiksa")}</span>
+ <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{ui(checked?"Buka kembali":"Tandai sudah diperiksa")}</button></div>
  <form className="dm-row" onSubmit={e=>{
   e.preventDefault();const values=new FormData(e.currentTarget);
   const get=(key:string)=>String(values.get(key)||"").trim();
@@ -66,23 +69,23 @@ export default function Documents({s}:{s:Store}){
   const [from,to]=get("direction")==="out"?[id,other]:[other,id];
   const kind=get("kind");
   if(!names.has(other)||other===id||!kind)return;
-  if(w.links.some(l=>l.from===from&&l.to===to&&l.kind===kind))return report("Hubungan sudah tercatat.");
+  if(w.links.some(l=>l.from===from&&l.to===to&&l.kind===kind))return report(ui("Hubungan sudah tercatat."));
   apply({...w,links:[...w.links,{from,to,kind,note:get("note")}],checked:w.checked.filter(k=>k!==from&&k!==to)})
  }}>
- <select aria-label="Arah" name="direction"><option value="out">Dokumen ini →</option><option value="in">Dokumen ini ←</option></select>
- <select name="kind" aria-label="Jenis">{["Mengacu pada","Menggunakan form","Induk dari","Menggunakan spesifikasi","Proses terkait"].map(k=><option key={k}>{k}</option>)}</select>
- <select name="other" aria-label="Dokumen terkait" required defaultValue=""><option value="">Pilih dokumen</option>{w.docs.filter(d=>d.id!==id).map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
- <input name="note" placeholder="Poin / keterangan"/><button className="dm-primary">Tambah hubungan</button></form>
- <h3>Hubungan langsung ({links.length})</h3>
- {links.map((l,i)=><div className="dm-row" key={i}><button onClick={()=>select(l.from)}>{names.get(l.from)}</button> → {l.kind} → <button onClick={()=>select(l.to)}>{names.get(l.to)}</button>{l.note}
- <button onClick={()=>{if(confirm("Hapus hubungan ini?"))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>Lepas</button></div>)}
- <h3>Jalur tidak langsung</h3>
- <p>Garis menunjukkan koneksi dua arah untuk penelusuran. Periksa jenis hubungan sebelum menyimpulkan dampak.</p>
+ <select aria-label={ui("Arah")} name="direction"><option value="out">{ui("Dokumen ini →")}</option><option value="in">{ui("Dokumen ini ←")}</option></select>
+ <select name="kind" aria-label={ui("Jenis")}>{["Mengacu pada","Menggunakan form","Induk dari","Menggunakan spesifikasi","Proses terkait"].map(k=><option key={k} value={k}>{ui(k)}</option>)}</select>
+ <select name="other" aria-label={ui("Dokumen terkait")} required defaultValue=""><option value="">{ui("Pilih dokumen")}</option>{w.docs.filter(d=>d.id!==id).map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
+ <input name="note" placeholder={ui("Poin / keterangan")}/><button className="dm-primary">{ui("Tambah hubungan")}</button></form>
+ <h3>{ui("Hubungan langsung")} ({links.length})</h3>
+ {links.map((l,i)=><div className="dm-row" key={i}><button onClick={()=>select(l.from)}>{names.get(l.from)}</button> → {ui(l.kind)} → <button onClick={()=>select(l.to)}>{names.get(l.to)}</button>{l.note}
+ <button onClick={()=>{if(confirm(ui("Hapus hubungan ini?")))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>{ui("Lepas")}</button></div>)}
+ <h3>{ui("Jalur tidak langsung")}</h3>
+ <p>{ui("Garis menunjukkan koneksi dua arah untuk penelusuran. Periksa jenis hubungan sebelum menyimpulkan dampak.")}</p>
  {[...paths].filter(([,path])=>path.length>2).map(([k,path])=><div className="dm-row" key={k}>{path.map((x,i)=><span key={x}>{i>0?" ── ":""}<button title={w.docs.find(d=>d.id===x)?.title} onClick={()=>select(x)}>{names.get(x)}</button></span>)}</div>)}
- {!paths.size&&<p>{checked?"Tidak ada hubungan yang tercatat.":"Belum ada data hubungan."}</p>}
- <h3>Temuan audit & CAPA</h3>
+ {!paths.size&&<p>{ui(checked?"Tidak ada hubungan yang tercatat.":"Belum ada data hubungan.")}</p>}
+ <h3>{ui("Temuan audit & CAPA")}</h3>
  {of(s,"finding").filter(f=>ids(f.v.documents).includes(id)).map(f=><p key={f.id}>{f.v.name} · {f.v.status} · {f.v.action}</p>)}
- <div className="dm-row"><a href="#/internal">Buka Audit Internal</a><button onClick={()=>setTab(3)}>Kaji dampak revisi</button></div>
+ <div className="dm-row"><a href="#/internal">{ui("Buka Audit Internal")}</a><button onClick={()=>changeTab(3)}>{ui("Kaji dampak revisi")}</button></div>
  </section></>}
  </section>
 }

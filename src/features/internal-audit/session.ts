@@ -23,12 +23,13 @@ export const useAuditStore = () =>
     },
     () => data,
   );
-export function begin(s: Store, save: (s: Store) => Promise<void>) {
+export const isSaving = () => pending;
+export function begin(s: Store, save: (s: Store) => Promise<void>, autoLock = true) {
   write = save;
   publish(s);
-  resetTimer();
+  if (autoLock) {resetTimer();
   window.addEventListener("pointerdown", resetTimer);
-  window.addEventListener("keydown", resetTimer);
+  window.addEventListener("keydown", resetTimer);}
 }
 export function lock() {
   clearTimeout(timer);

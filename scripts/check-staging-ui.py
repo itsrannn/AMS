@@ -15,6 +15,8 @@ try:
   errors=[]
   page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto('http://localhost:4191/AMS-staging/')
+  expect(page.get_by_role('heading',name='Dashboard',exact=True)).to_be_visible()
+  page.get_by_role('button',name='External Audit / UNA',exact=True).click()
   page.evaluate("localStorage.setItem('ams.una.v1','production sentinel')")
   expect(page.get_by_text('STAGING',exact=True)).to_be_visible()
   page.get_by_role('button',name='Configure audit',exact=True).click()

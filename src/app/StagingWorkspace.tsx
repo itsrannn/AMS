@@ -1,0 +1,52 @@
+import {useEffect,useState} from "react";
+import {useApp} from "./context";
+import {useAuditStore,begin,isSaving} from "../features/internal-audit/session";
+import {chooseSpace,currentSpace,guestSpace,guestPassphrase,spaceLabel,spaces,unlock} from "../features/internal-audit/vault";
+import {Building2} from "lucide-react";
+
+export function WorkspacePicker(){
+ const {t}=useApp();
+ const s=useAuditStore();
+ const [options,setOptions]=useState<string[]>([]);
+ const [error,setError]=useState("");
+ useEffect(()=>{
+  let live=true;
+  async function prepare(){
+   try{
+    if(guestSpace()&&!s){
+     const session=await unlock(guestPassphrase);
+     if(!live)return;
+     begin(session.data,session.save,false);
+    }
+    const list=await spaces();
+    if(live)setOptions(list);
+   }catch(e){if(live)setError(String(e))}
+  }
+  void prepare();return()=>{live=false}
+ },[s]);
+ function change(value:string){
+  if(isSaving()){setError(t("Save in progress. Try again.","Sedang menyimpan. Coba lagi."));return}
+  if(value==="new"||value==="legacy"){
+   const n=prompt(t("Workspace name","Nama workspace"))?.trim();
+   if(!n)return;
+   value=(value==="new"?"demo:":"ws:")+n;
+   if(options.includes(value)){setError(t("Workspace already exists.","Workspace sudah ada."));return}
+  }
+  chooseSpace(value);location.reload()
+ }
+ return <div className="workspace-picker">
+ <label htmlFor="ams-workspace"><Building2 size={16}/><span>{t("Workspace","Ruang kerja")}</span></label>
+ <select id="ams-workspace" value={currentSpace()} onChange={e=>change(e.target.value)}>
+ {[...new Set(["demo:Default",...options,currentSpace()])].map(id=><option key={id} value={id}>{spaceLabel(id)}{id.startsWith("demo:")?"":" · "+t("Protected","Terlindungi")}</option>)}
+ <option value="new">+ {t("New workspace","Workspace baru")}</option>
+ <option value="legacy">{t("Restore protected backup","Pulihkan cadangan terlindungi")}</option>
+ </select>
+ {error&&<small role="alert">{error}</small>}
+ <small>{t("Staging · synthetic data only","Staging · data simulasi saja")}</small>
+ </div>
+}
+export function WorkspaceOverview(){
+ const {t}=useApp(),s=useAuditStore();
+ const stats=[[t("Audit programs","Program audit"),s?.rows.filter(r=>r.kind==="program").length??0,"internal/program"],[t("Open findings","Temuan terbuka"),s?.rows.filter(r=>r.kind==="finding"&&r.v.status!=="Closed").length??0,"internal/finding"],[t("Registered documents","Dokumen terdaftar"),s?.rows.filter(r=>r.kind==="document").length??0,"documents"],[t("Document relationships","Hubungan dokumen"),s?.mapping?.links.length??0,"documents/mapping"]] as const;
+ return <section className="panel panel-pad workspace-overview"><h2>{spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
+}

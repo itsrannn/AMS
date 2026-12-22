@@ -1,9 +1,9 @@
 import Documents from "../documents/Documents";
-import { currentSpace, chooseSpace, spaces } from "./vault";
+import { guestSpace, guestPassphrase, currentSpace, chooseSpace, spaces } from "./vault";
 import { TemplateLibrary } from "./TemplateLibrary";
 import { useAuditLanguage } from "./language";
 import { MasterImport } from "./MasterImport";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useApp } from "../../app/context";
 import { Field, Notice } from "../../components/Common";
 import { unlock, readEnvelope, bytes } from "./vault";
@@ -37,8 +37,6 @@ const screens = {
   settings: "Pengaturan modul",
 };
 export default function Internal({documents=false}:{documents?:boolean}) {
-  const [space,setSpace]=useState(currentSpace);
-  const [options,setOptions]=useState<string[]>([]);
   const { ui } = useAuditLanguage();
   const s = useAuditStore(),
     { t } = useApp();
@@ -48,11 +46,11 @@ export default function Internal({documents=false}:{documents?:boolean}) {
     [err, setErr] = useState("");
   useEffect(() => {
     let live=true;
-    Promise.all([readEnvelope(),spaces()])
-      .then(([v,list]) => {if(live){setHas(!!v);setOptions(list)}})
+    readEnvelope()
+      .then(v => {if(live)setHas(!!v)})
       .catch(() => setErr("Penyimpanan browser tidak tersedia."));
     return ()=>{live=false};
-  }, [s,space]);
+  }, [s]);
   async function login(backup?: File) {
     setBusy(true);
     try {
@@ -72,29 +70,16 @@ export default function Internal({documents=false}:{documents?:boolean}) {
     }
   }
   if (s) return documents ? <Documents s={s}/> : <Workspace s={s} />;
+  if (guestSpace()) return <p role="status">{t("Opening workspace…","Membuka workspace…")}</p>;
   return (
     <section className="panel panel-pad">
-      <h2>{t("Administrator access", "Akses administrator")}</h2>
+      <h2>{t("Protected workspace recovery", "Pemulihan workspace terlindungi")}</h2>
       <Notice>
         {t(
           "Staging sandbox for synthetic records. Files are encrypted in this browser. Use an approved private backend for company records.",
           "Staging untuk data sintetis. File dienkripsi di browser ini. Data perusahaan memerlukan backend privat yang disetujui.",
         )}
       </Notice>
-      <label>Workspace audit & dokumen
-        <select disabled={busy} value={space} onChange={e=>{
-          let v=e.target.value;
-          if(v==="+"){
-            const name=prompt("Alias lokal (terlihat sebelum login)")?.trim();
-            if(!name)return;
-            v="ws:"+name;
-          }
-          setHas(null);setPass("");setErr("");chooseSpace(v);setSpace(v)
-        }}>
-          {[...new Set(["admin",...options,space])].map(k=><option key={k} value={k}>{k==="admin"?"Default":k.slice(3)}</option>)}
-          <option value="+">+ Workspace baru</option>
-        </select>
-      </label>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -143,11 +128,16 @@ export default function Internal({documents=false}:{documents?:boolean}) {
     </section>
   );
 }
+function screenFromHash(): keyof typeof screens {
+ const k=location.hash.split("/")[2];
+ if(k==="templates")return "template";
+ return k && Object.prototype.hasOwnProperty.call(screens,k)?k as keyof typeof screens:"program"
+}
 function Workspace({ s }: { s: Store }) {
   const { notify, fmt } = useApp();
   const { ui } = useAuditLanguage();
   const [screen, change] = useState<keyof typeof screens>(
-      location.hash.endsWith("/templates") ? "template" : "program",
+      screenFromHash,
     ),
     [editing, edit] = useState<Row | null>(null),
     [search, setSearch] = useState(""),
@@ -160,6 +150,7 @@ function Workspace({ s }: { s: Store }) {
   const [company, setCompany] = useState(s.company),
     [classes, setClasses] = useState(s.classes),
     [strict, setStrict] = useState(s.strictObservation);
+  const ownHash=useRef("");
   const today = format(new Date(), "yyyy-MM-dd");
   const save = async (next: Store, action: string) => {
     try {
@@ -171,14 +162,16 @@ function Workspace({ s }: { s: Store }) {
   };
   function goto(v: keyof typeof screens) {
     change(v);
+    const target="#/internal/"+(v==="template"?"templates":v);
+    if(location.hash!==target){ownHash.current=target;location.hash=target}
     filter({});
     setSearch("");
     paginate(0);
   }
   useEffect(() => {
     function followLink() {
-      if (location.hash === "#/internal/templates") goto("template");
-      else if (location.hash === "#/internal") goto("program");
+      if(ownHash.current===location.hash){ownHash.current="";return}
+      if(location.hash.startsWith("#/internal")){change(screenFromHash());filter({});setSearch("");paginate(0);edit(null)}
     }
     window.addEventListener("hashchange", followLink);
     return () => window.removeEventListener("hashchange", followLink);
@@ -272,16 +265,6 @@ function Workspace({ s }: { s: Store }) {
       "Hapus " + r.id,
     );
   }
-  const nav = (k: keyof typeof screens) => (
-    <button
-      key={k}
-      aria-current={screen === k ? "page" : undefined}
-      aria-pressed={screen === k}
-      onClick={() => goto(k)}
-    >
-      {ui(k === "template" ? "Template dokumen" : screens[k])}
-    </button>
-  );
   function selectFilter(k: string, label: string, values: [string, string][]) {
     return (
       <Field key={k} name={ui(label)}>
@@ -326,40 +309,7 @@ function Workspace({ s }: { s: Store }) {
     );
   };
   return (
-    <div className="ia-work">
-      <header className="ia-top">
-        <strong>{ui("Audit Internal")}</strong>
-        <span>{ui("Staging · data sintetis")}</span>
-        <button onClick={lock}>{ui("Kunci")}</button>
-      </header>
-      <nav className="ia-side">
-        {(
-          [
-            "monitor",
-            "program",
-            "group",
-            "finding",
-            "reports",
-            "archives",
-          ] as const
-        ).map(nav)}
-        <details>
-          <summary>{ui("Master & pengaturan")}</summary>
-          <div className="inline">
-            {(
-              [
-                "plant",
-                "department",
-                "person",
-                "standard",
-                "document",
-                "template",
-                "settings",
-              ] as const
-            ).map(nav)}
-          </div>
-        </details>
-      </nav>
+    <div className="ia-work ia-unified">
       <main className="ia-content">
         {screen === "template" ? (
           <TemplateLibrary s={s} save={save} />
@@ -419,14 +369,24 @@ function Workspace({ s }: { s: Store }) {
                   )
                 }
               >
-                {ui("Unduh cadangan terenkripsi")}
+                {guestSpace()?ui("Unduh cadangan simulasi"):ui("Unduh cadangan terenkripsi")}
               </button>
             </div>
-            <p>
-              {ui(
-                "Pemulihan tersedia di layar akses pada profil browser kosong. Simpan frasa sandi terpisah.",
-              )}
-            </p>
+            {guestSpace()?<Field name={ui("Pulihkan cadangan simulasi ke workspace baru")}>
+              <input type="file" accept=".json" onChange={async e=>{
+                const file=e.target.files?.[0];if(!file)return;
+                const old=currentSpace(), name=prompt(ui("Nama workspace baru"))?.trim();
+                if(!name)return;
+                const key="demo:"+name;
+                try{
+                  if((await spaces()).includes(key))throw Error("Workspace already exists");
+                  const backup=JSON.parse(await file.text());
+                  chooseSpace(key);
+                  await unlock(guestPassphrase,backup);
+                  location.reload()
+                }catch(err){chooseSpace(old);notify(String(err))}
+              }}/>
+            </Field>:<><button onClick={lock}>{ui("Kunci")}</button><p>{ui("Pemulihan tersedia di layar akses pada profil browser kosong. Simpan frasa sandi terpisah.")}</p></>}
             {s.logs
               .slice(-30)
               .reverse()
