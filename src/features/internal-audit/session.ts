@@ -1,6 +1,12 @@
 import {checkDocumentNumbers} from "../documents/identity";
 import { useSyncExternalStore } from "react";
 import type { Store } from "./model";
+export let cloudLogout:(()=>Promise<unknown>)|undefined;
+export function enterCloud(previous:Store, next:Store, writer:(s:Store)=>Promise<void>,logout:()=>Promise<unknown>){
+ if(previous!==data||pending||cloudLogout)throw Error("STALE");
+ cloudLogout=logout;
+ begin(next,writer,false);
+}
 let data: Store | null = null,
   write: ((s: Store) => Promise<void>) | null = null,
   pending = false;

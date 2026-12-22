@@ -590,7 +590,7 @@ export function App() {
             <footer>
               <span>
                 <HardDrive size={14} />
-                {t("Browser-local workspace", "Ruang kerja lokal browser")}
+                {t("Storage mode in workspace selector", "Mode penyimpanan di pemilih workspace")}
               </span>
               {saved && (
                 <span>

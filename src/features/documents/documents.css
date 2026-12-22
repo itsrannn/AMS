@@ -49,3 +49,12 @@
 .vm-links{font-size:12px}.vm-links summary{cursor:pointer;font-weight:600}.vm-links div{padding:8px 0;border-bottom:1px solid var(--line)}
 .vm-table{overflow-x:auto}.vm-table table{width:100%;border-collapse:collapse}.vm-table :is(th,td){text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}.vm-table small{display:block;color:var(--muted);padding:4px}
 @media(max-width:650px){.vm-viewport{height:420px}.vm-toolbar{align-items:flex-start}.vm-header h2{font-size:18px}.dm-map-tabs button{flex:1 1 auto}}
+
+.dm .batch{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.dm .batch summary{cursor:pointer;font-weight:500;padding:6px 0}
+.dm .batch-scroll{max-height:260px;overflow:auto}
+.dm .batch .batch-type{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px;color:var(--ink)}
+.dm .batch .batch-type:hover{background:var(--line)}
+.dm .batch table select{width:210px}
+.dm .batch .vm-table{max-height:340px;overflow:auto}
+.dm .batch input[type=checkbox]{flex:none}

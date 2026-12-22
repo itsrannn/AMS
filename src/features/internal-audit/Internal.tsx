@@ -1,3 +1,4 @@
+import {cloudLogout} from "./session";
 import {CloudPanel} from "./CloudPanel";
 import Documents from "../documents/Documents";
 import { guestSpace, guestPassphrase, currentSpace, chooseSpace, spaces } from "./vault";
@@ -70,7 +71,7 @@ export default function Internal({documents=false}:{documents?:boolean}) {
       setBusy(false);
     }
   }
-  if (s) return documents ? <Documents s={s}/> : <Workspace s={s} />;
+  if (s) return documents ? <Documents key={cloudLogout?"cloud":"local"} s={s}/> : <Workspace key={cloudLogout?"cloud":"local"} s={s} />;
   if (guestSpace()) return <p role="status">{t("Opening workspace…","Membuka workspace…")}</p>;
   return (
     <section className="panel panel-pad">
@@ -317,7 +318,7 @@ function Workspace({ s }: { s: Store }) {
         ) : screen === "settings" ? (
           <section className="panel panel-pad">
             <h2>{ui("Pengaturan & riwayat")}</h2>
-            {import.meta.env.MODE==="staging" && guestSpace() && <CloudPanel/>}
+            {import.meta.env.MODE==="staging" && guestSpace() && !cloudLogout && <CloudPanel/>}
             <Field name={ui("Perusahaan")}>
               <input
                 value={company}
@@ -363,7 +364,7 @@ function Workspace({ s }: { s: Store }) {
               >
                 {ui("Simpan")}
               </button>
-              <button
+              {!cloudLogout&&<button
                 onClick={async () =>
                   download(
                     new Blob([JSON.stringify(await readEnvelope())]),
@@ -372,9 +373,9 @@ function Workspace({ s }: { s: Store }) {
                 }
               >
                 {guestSpace()?ui("Unduh cadangan simulasi"):ui("Unduh cadangan terenkripsi")}
-              </button>
+              </button>}
             </div>
-            {guestSpace()?<Field name={ui("Pulihkan cadangan simulasi ke workspace baru")}>
+            {cloudLogout?null:guestSpace()?<Field name={ui("Pulihkan cadangan simulasi ke workspace baru")}>
               <input type="file" accept=".json" onChange={async e=>{
                 const file=e.target.files?.[0];if(!file)return;
                 const old=currentSpace(), name=prompt(ui("Nama workspace baru"))?.trim();

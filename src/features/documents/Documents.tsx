@@ -12,10 +12,12 @@ import "./documents.css";
 
 function read(s:Store):Workspace{
  const m=s.mapping;
- return {projects:m?.projects??[],assessments:m?.assessments??[],links:m?.links??[],checked:m?.checked??[],
+ const departments=of(s,"department").map(r=>({id:r.id,name:r.v.name,abbr:r.v.abbr||""}));
+ const byId=new Map(departments.map(x=>[x.id,x.abbr||x.name]));
+ return {departments,types:m?.types,history:m?.history,projects:m?.projects??[],assessments:m?.assessments??[],links:m?.links??[],checked:m?.checked??[],
  docs:of(s,"document").map(({id,v})=>{
   const f=m?.attachments[id];
-  return {id,code:v.number||"",title:v.name,dept:s.rows.find(r=>r.id===v.department)?.v.name||v.registryDept||"",rev:v.revision,
+  return {id,code:v.number||"",title:v.name,category:v.category,status:v.status,dept:byId.get(v.department)||v.registryDept||"",rev:v.revision,
     file:f?new File([bytes(f.data)],f.name,{type:f.type}):undefined}
  })}
 }
@@ -37,17 +39,22 @@ export default function Documents({s}:{s:Store}){
  async function save(next:Workspace){
   const attachments={...s.mapping?.attachments};
   const old=new Map(s.rows.map(r=>[r.id,r]));
-  const departments=of(s,"department");
+  const departments=w.departments??[];
+  const normalize=(x="")=>x.trim().toUpperCase();
+  const original=new Map(w.docs.map(x=>[x.id,x]));
   const rows:Row[]=[];
   for(const d of next.docs){
    const v=old.get(d.id)?.v;
-   if(d.file && d.file!==w.docs.find(a=>a.id===d.id)?.file){
+   if(d.file && d.file!==original.get(d.id)?.file){
     attachments[d.id]={name:d.file.name,type:d.file.type,data:base64(new Uint8Array(await d.file.arrayBuffer()))}
    }else if(!d.file) delete attachments[d.id];
-   const same=departments.find(r=>r.id===v?.department&&r.v.name===d.dept);
-   rows.push({id:d.id,kind:"document",v:{status:"Aktif",...v,number:d.code,name:d.title,revision:d.rev||"",registryDept:d.dept||"",department:same?.id||departments.find(r=>r.v.name===d.dept)?.id||""}})
+   const key=normalize(d.dept);
+   let hits=key?departments.filter(r=>normalize(r.abbr)===key):[];
+   if(key&&!hits.length)hits=departments.filter(r=>normalize(r.name)===key);
+   const deptId=v&&original.get(d.id)?.dept===d.dept?v.department:(hits.length===1?hits[0].id:"");
+   rows.push({id:d.id,kind:"document",v:{...v,status:d.status||"Aktif",category:d.category||"",number:d.code,name:d.title,revision:d.rev||"",registryDept:d.dept||"",department:deptId||""}})
   }
-  const mapping:Meta={links:next.links,checked:next.checked,projects:next.projects,assessments:next.assessments,attachments};
+  const mapping:Meta={types:next.types,history:next.history,links:next.links,checked:next.checked,projects:next.projects,assessments:next.assessments,attachments};
   await commit(s,{...s,rows:[...s.rows.filter(r=>r.kind!=="document"),...rows],mapping},tabs[tab]+" • "+rows.length+" dokumen • "+mapping.links.length+" relasi")
  }
  const props={w,select,save};

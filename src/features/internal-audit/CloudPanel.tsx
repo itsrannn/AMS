@@ -9,7 +9,7 @@ import {
   spaceLabel,
   unlock,
 } from "./vault";
-import { isSaving } from "./session";
+import { enterCloud, useAuditStore, isSaving } from "./session";
 const url = "https://cohwxpbgrirwaadauvgg.supabase.co";
 const key = "sb_publishable_URObOdvqiSSNAqACsg2ufQ_YASvEwMq";
 type Client = Awaited<ReturnType<typeof connectCloud>>;
@@ -19,7 +19,7 @@ export function CloudPanel() {
   const [items, setItems] = useState<Awaited<ReturnType<Client["list"]>>>([]);
   const [message, show] = useState("");
   const [busy, setBusy] = useState(false);
-  const [signup, register] = useState(false);
+  const local=useAuditStore();
   async function run(job: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -51,7 +51,7 @@ export function CloudPanel() {
   return (
     <details style={{ marginBlock: 20 }}>
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-        Supabase · {t("Cloud backups", "Cadangan cloud")}
+        Supabase · {t("Cloud workspace & backups", "Workspace cloud & cadangan")}
       </summary>
       <p>
         {t(
@@ -69,22 +69,6 @@ export function CloudPanel() {
               password = String(fd.get("password"));
             form.reset();
             void run(async () => {
-              if (signup) {
-                const response = await fetch(url + "/auth/v1/signup", {
-                  method: "POST",
-                  headers: { apikey: key, "Content-Type": "application/json" },
-                  body: JSON.stringify({ email, password }),
-                });
-                if (!response.ok) throw Error();
-                register(false);
-                show(
-                  t(
-                    "Check your email for confirmation, then sign in.",
-                    "Cek email untuk konfirmasi, lalu masuk.",
-                  ),
-                );
-                return;
-              }
               const c = await connectCloud(url, key, email, password);
               setItems(await c.list());
               setClient(c);
@@ -100,28 +84,24 @@ export function CloudPanel() {
             <input
               required
               type="password"
-              autoComplete={signup ? "new-password" : "current-password"}
+              autoComplete={"current-password"}
               name="password"
             />
           </label>
           <div className="button-list">
             <button disabled={busy}>
-              {signup
-                ? t("Create account", "Buat akun")
-                : t("Sign in", "Masuk")}
-            </button>
-            <button
-              disabled={busy}
-              type="button"
-              onClick={() => register(!signup)}
-            >
-              {signup ? t("Back", "Kembali") : t("Register", "Daftar")}
-            </button>
-          </div>
+              {t("Sign in","Masuk")}</button></div>
         </form>
       ) : (
         <>
+          <p>{t("Open your separate cloud workspace. Changes save automatically. Refresh returns to local mode.","Buka workspace cloud terpisah. Perubahan otomatis tersimpan. Refresh kembali ke mode lokal.")}</p>
           <div className="button-list">
+            <button disabled={busy||!local} onClick={()=>void run(async()=>{
+              if(!local)return;
+              const live=await client.openLive();
+              enterCloud(local,live.data,live.write,client.logout);
+              location.hash="/documents";
+            })}>{t("Open cloud workspace","Buka workspace cloud")}</button>
             <button
               disabled={busy}
               onClick={() => {

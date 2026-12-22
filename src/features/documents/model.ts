@@ -1,9 +1,10 @@
-export type Doc={id:string,code:string,title:string,rev?:string,dept?:string,file?:File}
+export type Doc={id:string,code:string,title:string,rev?:string,dept?:string,category?:string,status?:string,file?:File}
 export type Project={id:string,name:string,scope:string[],done:string[]}
 export type Assessment={id:string,source:string,reason:string,created:string,items:{path:string[],status:string,note:string}[]}
 export type Link={from:string,to:string,kind:string,note:string}
-export type Meta={projects:Project[],assessments:Assessment[],links:Link[],checked:string[],attachments:Record<string,{name:string,data:string,type:string}>}
-export type Workspace=Omit<Meta,'attachments'> & {docs:Doc[]}
+export type Category={code:string,name:string,dept:string,group:string,active:boolean}
+export type Meta={types?:Category[],history?:{at:string,label:string,count:number,skipped:number}[],projects:Project[],assessments:Assessment[],links:Link[],checked:string[],attachments:Record<string,{name:string,data:string,type:string}>}
+export type Workspace={departments?:{id:string,name:string,abbr:string}[]} & Omit<Meta,'attachments'> & {docs:Doc[]}
 export type Props={w:Workspace,save:(next:Workspace)=>Promise<void>,select:(id:string)=>void}
 
 function group(code:string){return code.trim().toUpperCase().split("-")[0]}

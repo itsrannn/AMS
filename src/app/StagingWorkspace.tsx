@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {useApp} from "./context";
-import {useAuditStore,begin,isSaving} from "../features/internal-audit/session";
+import {cloudLogout,useAuditStore,begin,isSaving} from "../features/internal-audit/session";
 import {chooseSpace,currentSpace,guestSpace,guestPassphrase,spaceLabel,spaces,unlock} from "../features/internal-audit/vault";
 import {Building2} from "lucide-react";
 
@@ -24,6 +24,7 @@ export function WorkspacePicker(){
   }
   void prepare();return()=>{live=false}
  },[s]);
+ if(cloudLogout)return <div className="workspace-picker"><strong>Supabase · Cloud</strong><small>{t("Test data only · UNA local","Simulasi saja · UNA lokal")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{location.reload()}}}>{t("Sign out","Keluar")}</button></div>
  function change(value:string){
   if(isSaving()){setError(t("Save in progress. Try again.","Sedang menyimpan. Coba lagi."));return}
   if(value==="new"||value==="legacy"){
@@ -48,5 +49,5 @@ export function WorkspacePicker(){
 export function WorkspaceOverview(){
  const {t}=useApp(),s=useAuditStore();
  const stats=[[t("Audit programs","Program audit"),s?.rows.filter(r=>r.kind==="program").length??0,"internal/program"],[t("Open findings","Temuan terbuka"),s?.rows.filter(r=>r.kind==="finding"&&r.v.status!=="Closed").length??0,"internal/finding"],[t("Registered documents","Dokumen terdaftar"),s?.rows.filter(r=>r.kind==="document").length??0,"documents"],[t("Document relationships","Hubungan dokumen"),s?.mapping?.links.length??0,"documents/mapping"]] as const;
- return <section className="panel panel-pad workspace-overview"><h2>{spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
+ return <section className="panel panel-pad workspace-overview"><h2>{cloudLogout?"Supabase · Cloud":spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
 }
