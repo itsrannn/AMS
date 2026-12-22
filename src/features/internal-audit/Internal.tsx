@@ -163,7 +163,7 @@ function Workspace({ s }: { s: Store }) {
   function goto(v: keyof typeof screens) {
     change(v);
     const target="#/internal/"+(v==="template"?"templates":v);
-    if(location.hash!==target){ownHash.current=target;location.hash=target}
+    if(location.hash!==target){ownHash.current=target;location.assign(target)}
     filter({});
     setSearch("");
     paginate(0);

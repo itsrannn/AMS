@@ -25,7 +25,7 @@ export default function Documents({s}:{s:Store}){
  const {ui}=useAuditLanguage();
  const [tab,setTab]=useState(tabFromHash),[focus,setFocus]=useState(""),[error,report]=useState("");
  const id=focus||w.docs[0]?.id||"";
- function changeTab(i:number){setTab(i);location.hash="/documents"+docRoutes[i]}
+ function changeTab(i:number){setTab(i);location.assign("#/documents"+docRoutes[i])}
  useEffect(()=>{const fn=()=>{if(location.hash.startsWith("#/documents"))setTab(tabFromHash())};window.addEventListener("hashchange",fn);return()=>window.removeEventListener("hashchange",fn)},[]);
  function select(next:string){setFocus(next);changeTab(1)}
  async function save(next:Workspace){

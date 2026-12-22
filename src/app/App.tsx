@@ -155,7 +155,7 @@ export function App() {
     }
   }
   function go(next: Page) {
-    location.hash = "/" + next;
+    location.assign("#/" + next);
     setPage(next);
     setActivePath(next);
     setDrawer(false);
@@ -223,7 +223,7 @@ export function App() {
   );
   const childNav=(path:string,Icon:typeof Gear,name:string)=>{
     const selected=activePath===path||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
-    return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.hash="/"+path;setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
+    return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.assign("#/"+path);setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
   };
   return (
     <Context.Provider
