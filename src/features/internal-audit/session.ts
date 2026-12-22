@@ -2,7 +2,7 @@ import {checkDocumentNumbers} from "../documents/identity";
 import { useSyncExternalStore } from "react";
 import type { Store } from "./model";
 export let cloudLogout:(()=>Promise<unknown>)|undefined;
-export function enterCloud(previous:Store, next:Store, writer:(s:Store)=>Promise<void>,logout:()=>Promise<unknown>){
+export function enterCloud(previous:Store|null, next:Store, writer:(s:Store)=>Promise<void>,logout:()=>Promise<unknown>){
  if(previous!==data||pending||cloudLogout)throw Error("STALE");
  cloudLogout=logout;
  begin(next,writer,false);
@@ -67,3 +67,4 @@ export async function commit(previous: Store, next: Store, action: string) {
     pending = false;
   }
 }
+

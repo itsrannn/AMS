@@ -64,7 +64,13 @@ const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({defaul
 const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
 const staging=import.meta.env.MODE==="staging";
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
-const storage = () => localAdapter(window.localStorage);
+const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
+const privateMode=staging&&!!sessionStorage.getItem("ams.staging.team.v1")
+const storage = () => localAdapter(privateMode?{
+ getItem:()=>sessionStorage.getItem("ams.team.plan"),
+ setItem:(_:string,value:string)=>sessionStorage.setItem("ams.team.plan",value),
+ removeItem:()=>sessionStorage.removeItem("ams.team.plan")
+}:window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
   if ((path === "documents" || path.startsWith("documents/")) && staging) return "documents";
@@ -74,7 +80,7 @@ function route(): Page {
 }
 function initial() {
   try {
-    return { p: storage().load() || demo(), error: false };
+    return { p: storage().load() || (privateMode?fresh():demo()), error: false };
   } catch {
     return { p: fresh(), error: true };
   }
@@ -163,6 +169,7 @@ export function App() {
   }
   useEffect(() => {
     const fn = () => {
+      if(staging&&location.hash==="#/login"){location.reload();return}
       setPage(route());
       const path=location.hash.slice(2)||"dashboard";setActivePath(path);
       if(/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
@@ -225,27 +232,7 @@ export function App() {
     const selected=activePath===path||(path==="documents/mapping"&&activePath.startsWith("documents/mapping/"))||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
     return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.assign("#/"+path);setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
   };
-  return (
-    <Context.Provider
-      value={{
-        p,
-        save,
-        clear,
-        m,
-        t,
-        label,
-        fmt,
-        weekday,
-        present,
-        setPresent,
-        scenario,
-        setScenario,
-        open,
-        notify,
-        message,
-        go,
-      }}
-    >
+  const shell=(<>
       <div
         className={
           "shell " +
@@ -641,6 +628,29 @@ export function App() {
           </div>
         )}
       </div>
+    </>)
+    return (<Context.Provider
+      value={{
+        p,
+        save,
+        clear,
+        m,
+        t,
+        label,
+        fmt,
+        weekday,
+        present,
+        setPresent,
+        scenario,
+        setScenario,
+        open,
+        notify,
+        message,
+        go,
+      }}
+    >
+{staging&&(privateMode||activePath==="login")?<Suspense fallback={null}><TeamGate>{shell}</TeamGate></Suspense>:shell}
     </Context.Provider>
   );
 }
+

@@ -1,186 +1,245 @@
-import {Sharing,Viewer} from "./Sharing";
-import { useState } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useApp } from "../../app/context";
-import { connectCloud } from "./cloud";
-import {
-  chooseSpace,
-  currentSpace,
-  guestPassphrase,
-  readEnvelope,
-  spaceLabel,
-  unlock,
-} from "./vault";
-import { enterCloud, useAuditStore, isSaving } from "./session";
+import { connectCloud, authKey, day, resetTeam } from "./cloud";
+import { Sharing, Viewer } from "./Sharing";
+import { commit, enterCloud, isSaving, useAuditStore } from "./session";
+import { guestPassphrase, snapshot, unlock } from "./vault";
 const url = "https://cohwxpbgrirwaadauvgg.supabase.co";
 const key = "sb_publishable_URObOdvqiSSNAqACsg2ufQ_YASvEwMq";
 type Client = Awaited<ReturnType<typeof connectCloud>>;
-export function CloudPanel() {
+export let team: Client | undefined;
+let startup: Promise<Client> | undefined;
+async function resume() {
+  const c = await connectCloud(url, key);
+  if (c.role !== "viewer") {
+    const live = await c.openLive();
+    enterCloud(null, live.data, live.write, async () => {
+      await c.logout();
+    });
+  }
+  team = c;
+  return c;
+}
+export default function TeamGate({ children }: { children: ReactNode }) {
   const { t } = useApp();
-  const [client, setClient] = useState<Client>();
-  const [items, setItems] = useState<Awaited<ReturnType<Client["list"]>>>([]);
-  const [message, show] = useState("");
-  const [busy, setBusy] = useState(false);
-  const local=useAuditStore();
-  async function run(job: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
+  const [client, set] = useState<Client>(),
+    [busy, wait] = useState(!!sessionStorage.getItem(authKey)),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    if (!sessionStorage.getItem(authKey)) return;
+    let alive = true;
+    void (startup ??= resume())
+      .then((c) => {
+        if (alive) set(c);
+      })
+      .catch(() => {
+        if (alive) {
+          sessionStorage.removeItem(authKey);
+          sessionStorage.removeItem("ams.team.plan");
+          fail(true);
+          wait(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!client) return;
+    const expire = () => {
+      document.documentElement.style.visibility = "hidden";
+      resetTeam();
+    };
+    function check() {
+      if (client && day() !== client.date) expire();
+    }
+    const timer = setTimeout(
+      expire,
+      (client.date + 1) * 86400000 - 7 * 3600000 - Date.now(),
+    );
+    const poll = setInterval(() => {
+      check();
+      void client
+        .check()
+        .then((ok) => {
+          if (!ok) expire();
+        })
+        .catch(() => {
+          if (!navigator.onLine) return;
+          void client
+            .check()
+            .then((ok) => {
+              if (!ok) expire();
+            })
+            .catch(expire);
+        });
+    }, 30000);
+    window.addEventListener("pageshow", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poll);
+      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [client]);
+  if (client)
+    return client.role === "viewer" ? (
+      <Viewer client={client} close={() => resetTeam(false)} />
+    ) : (
+      children
+    );
+  return (
+    <main
+      style={{
+        minHeight: "100dvh",
+        display: "grid",
+        placeItems: "center",
+        padding: 16,
+      }}
+    >
+      <form
+        className="panel panel-pad"
+        style={{ width: "min(100%,390px)", display: "grid", gap: 18 }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          const fd = new FormData(e.currentTarget);
+          wait(true);
+          fail(false);
+          try {
+            await connectCloud(
+              url,
+              key,
+              String(fd.get("email")).trim(),
+              String(fd.get("password")),
+            );
+            history.replaceState(null, "", "#/dashboard");
+            location.reload();
+          } catch {
+            fail(true);
+            wait(false);
+          }
+        }}
+      >
+        <strong>AMS · {t("Team workspace", "Ruang kerja tim")}</strong>
+        <h1 style={{ fontSize: 28, margin: 0 }}>{t("Sign in", "Masuk")}</h1>
+        <label>
+          Email
+          <input
+            style={{ width: "100%", marginTop: 6 }}
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+          />
+        </label>
+        <label>
+          {t("Password", "Kata sandi")}
+          <input
+            style={{ width: "100%", marginTop: 6 }}
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        {error && (
+          <span role="alert">
+            {t(
+              "Check your credentials, membership and connection.",
+              "Periksa akun, hak akses, dan koneksi.",
+            )}
+          </span>
+        )}
+        <button className="primary" disabled={busy}>
+          {busy ? "…" : t("Sign in", "Masuk")}
+        </button>
+        <small>
+          {t("Session ends at midnight WIB.", "Sesi berakhir pukul 00.00 WIB.")}
+        </small>
+      </form>
+    </main>
+  );
+}
+export function CloudPanel() {
+  const c = team,
+    s = useAuditStore(),
+    { t } = useApp();
+  const [items, list] = useState<Awaited<ReturnType<Client["list"]>>>([]),
+    [message, show] = useState(""),
+    [busy, wait] = useState(false);
+  if (!c || c.role !== "owner" || !s) return null;
+  async function run(fn: () => Promise<void>) {
+    if (busy || isSaving()) return;
+    wait(true);
     show("");
     try {
-      await job();
-    } catch (e) {
-      const code = e instanceof Error ? e.message : "";
+      await fn();
+      show(t("Done", "Selesai"));
+    } catch {
       show(
-        code==="DENIED"?t("No workspace access. Contact the owner.","Akses belum diberikan. Hubungi pemilik workspace."):code==="EMPTY"?t("Owner must open the workspace first.","Pemilik perlu membuka workspace terlebih dahulu."):code === "AUTH"
-          ? t(
-              "Check credentials or sign in again.",
-              "Periksa email dan kata sandi atau masuk kembali.",
-            )
-          : code === "CONFLICT"
-            ? t(
-                "Name already used. Choose another.",
-                "Nama sudah dipakai. Pilih nama lain.",
-              )
-            : t(
-                "Cloud operation failed. Keep your local backup.",
-                "Operasi cloud gagal. Simpan cadangan lokal.",
-              ),
+        t(
+          "Operation failed. Check access and revision.",
+          "Gagal. Periksa akses dan revisi.",
+        ),
       );
     } finally {
-      setBusy(false);
+      wait(false);
     }
   }
-  if(client?.role==="viewer")return <Viewer client={client} close={()=>setClient(undefined)}/>
+  async function backup() {
+    if (!c || !s) throw Error();
+    const copy = await snapshot(s);
+    const head = await c.save("AMS " + new Date().toISOString(), copy);
+    if ((await c.load(head)).data !== copy.data) throw Error();
+    list(await c.list());
+  }
   return (
-    <details style={{ marginBlock: 20 }}>
-      <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-        Supabase · {t("Cloud workspace & backups", "Workspace cloud & cadangan")}
-      </summary>
-      <p>
-        {t(
-          "Manual copies of audit and document data including files. Use test data only. UNA plans stay local.",
-          "Salinan manual data audit dan dokumen termasuk lampiran. Gunakan data simulasi saja. Rencana UNA tetap lokal.",
-        )}
-      </p>
-      {!client ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const fd = new FormData(form);
-            const email = String(fd.get("email")).trim(),
-              password = String(fd.get("password"));
-            form.reset();
-            void run(async () => {
-              const c = await connectCloud(url, key, email, password);
-              setItems(c.role==="owner"?await c.list():[]);
-              setClient(c);
-            });
-          }}
-        >
-          <label>
-            Email
-            <input type="email" autoComplete="username" required name="email" />
-          </label>
-          <label>
-            {t("Password", "Kata sandi")}
-            <input
-              required
-              type="password"
-              autoComplete={"current-password"}
-              name="password"
-            />
-          </label>
-          <div className="button-list">
-            <button disabled={busy}>
-              {t("Sign in","Masuk")}</button></div>
-        </form>
-      ) : (
-        <>
-          <strong>{client.role==="owner"?"Owner":"Admin"}</strong>
-          {client.role==="owner"&&<Sharing client={client}/>}
-          <p>{t("Open the shared staging workspace. Changes save automatically. Refresh returns to local mode.","Buka workspace staging bersama. Perubahan otomatis tersimpan. Refresh kembali ke mode lokal.")}</p>
-          <div className="button-list">
-            <button disabled={busy||!local} onClick={()=>void run(async()=>{
-              if(!local)return;
-              const live=await client.openLive();
-              enterCloud(local,live.data,live.write,client.logout);
-              location.hash="/documents";
-            })}>{t("Open cloud workspace","Buka workspace cloud")}</button>
-            {client.role==="owner"&&<button
-              disabled={busy}
-              onClick={() => {
-                const name = prompt(
-                  t("New cloud copy name", "Nama salinan cloud baru"),
-                  spaceLabel(currentSpace()) + " " + new Date().toISOString(),
-                )?.trim();
-                if (!name) return;
-                void run(async () => {
-                  if (isSaving() || name.length > 160) throw Error();
-                  const data = await readEnvelope();
-                  if (!data) throw Error();
-                  const head = await client.save(name, data);
-                  const check = await client.load(head);
-                  if (
-                    check.data !== data.data ||
-                    check.iv !== data.iv ||
-                    check.salt !== data.salt
-                  )
-                    throw Error();
-                  setItems((old) => [head, ...old]);
-                  show(
-                    t("Cloud copy verified.", "Salinan cloud terverifikasi."),
-                  );
-                });
-              }}
-            >
-              {t("Save cloud copy", "Simpan salinan cloud")}
-            </button>}
+    <>
+      <Sharing client={c} />
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open) void run(async () => list(await c.list()));
+        }}
+      >
+        <summary>{t("Internal backups", "Cadangan internal")}</summary>
+        <button disabled={busy} onClick={() => void run(backup)}>
+          {t("Create backup", "Buat cadangan")}
+        </button>
+        {items.map((item) => (
+          <p key={item.snapshot}>
+            {item.name}{" "}
             <button
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  setClient(undefined);
-                  setItems([]);
-                  await client.logout();
+                  const next = await unlock(
+                    guestPassphrase,
+                    await c.load(item),
+                    true,
+                  );
+                  if (
+                    !confirm(
+                      t(
+                        "Replace internal data after backup? Rows: ",
+                        "Ganti data internal setelah pencadangan? Baris: ",
+                      ) + next.data.rows.length,
+                    )
+                  )
+                    return;
+                  await backup();
+                  await commit(s, next.data, "Restore " + item.snapshot);
+                  location.reload();
                 })
               }
             >
-              {t("Sign out", "Keluar")}
+              {t("Restore", "Pulihkan")}
             </button>
-          </div>
-          {items.map((item) => (
-            <p key={item.snapshot}>
-              {item.name}{" "}
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const old = currentSpace(),
-                      next =
-                        "demo:" +
-                        item.name +
-                        " " +
-                        crypto.randomUUID().slice(0, 8);
-                    const data = await client.load(item);
-                    if (isSaving() || old !== currentSpace()) throw Error();
-                    try {
-                      chooseSpace(next);
-                      await unlock(guestPassphrase, data);
-                      location.reload();
-                    } catch (e) {
-                      chooseSpace(old);
-                      throw e;
-                    }
-                  })
-                }
-              >
-                {t("Restore as new workspace", "Pulihkan ke workspace baru")}
-              </button>
-            </p>
-          ))}
-        </>
-      )}
-      <p role="status">{busy ? t("Working…", "Memproses…") : message}</p>
-    </details>
+          </p>
+        ))}
+        <p role="status">{busy ? "…" : message}</p>
+      </details>
+    </>
   );
 }

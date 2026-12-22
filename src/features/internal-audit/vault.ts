@@ -47,7 +47,7 @@ async function derive(pass: string, salt: string) {
     ["encrypt", "decrypt"],
   );
 }
-export async function unlock(pass: string, backup?: Envelope) {
+export async function unlock(pass: string, backup?: Envelope,preview=false) {
   const keyId = active;
   const existing = await readEnvelope(),
     envelope = backup || existing;
@@ -103,6 +103,14 @@ export async function unlock(pass: string, backup?: Envelope) {
     await tx.done;
     revision++;
   }
-  if (!existing || backup) await save(data);
+  if (!preview && (!existing || backup)) await save(data);
   return { data, save };
+}
+
+
+export async function snapshot(data:Store):Promise<Envelope>{
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const key=await derive(guestPassphrase,base64(salt))
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(data)))
+ return {version:1,salt:base64(salt),iv:base64(iv),data:base64(new Uint8Array(cipher)),revision:1}
 }

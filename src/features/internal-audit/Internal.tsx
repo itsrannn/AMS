@@ -318,7 +318,7 @@ function Workspace({ s }: { s: Store }) {
         ) : screen === "settings" ? (
           <section className="panel panel-pad">
             <h2>{ui("Pengaturan & riwayat")}</h2>
-            {import.meta.env.MODE==="staging" && guestSpace() && !cloudLogout && <CloudPanel/>}
+            {import.meta.env.MODE==="staging" && cloudLogout && <CloudPanel/>}
             <Field name={ui("Perusahaan")}>
               <input
                 value={company}
@@ -952,3 +952,4 @@ function Workspace({ s }: { s: Store }) {
     </div>
   );
 }
+

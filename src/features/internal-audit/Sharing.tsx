@@ -144,6 +144,7 @@ export function Viewer({
 }) {
   const { t } = useApp();
   const modal = useRef<HTMLDialogElement>(null);
+  const [query,search]=useState("")
   const [w, set] = useState<Workspace>(),
     [focus, select] = useState(""),
     [failed, fail] = useState(false);
@@ -174,8 +175,7 @@ export function Viewer({
     };
   }, [client]);
   function exit() {
-    close();
-    void client.logout().catch(() => {});
+    void client.logout();close();
   }
   return (
     <dialog
@@ -204,7 +204,8 @@ export function Viewer({
                 {t("Shared documents", "Dokumen dibagikan")} ({w.docs.length})
               </summary>
               <div style={{ maxHeight: 200, overflow: "auto" }}>
-                {w.docs.map((d) => (
+                <input type="search" aria-label={t("Search documents","Cari dokumen")} placeholder={t("Number or title","Nomor atau judul")} value={query} onChange={e=>search(e.target.value)}/>
+                {w.docs.filter(d=>(d.code+" "+d.title).toLowerCase().includes(query.trim().toLowerCase())).map((d) => (
                   <div key={d.id}>
                     <button onClick={() => select(d.id)}>
                       {d.code} · {d.title}
@@ -226,3 +227,4 @@ export function Viewer({
     </dialog>
   );
 }
+

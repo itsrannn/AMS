@@ -1,3 +1,5 @@
+import {team} from "../features/internal-audit/CloudPanel";
+import {resetTeam} from "../features/internal-audit/cloud";
 import {useEffect,useState} from "react";
 import {useApp} from "./context";
 import {cloudLogout,useAuditStore,begin,isSaving} from "../features/internal-audit/session";
@@ -10,6 +12,7 @@ export function WorkspacePicker(){
  const [options,setOptions]=useState<string[]>([]);
  const [error,setError]=useState("");
  useEffect(()=>{
+  if(cloudLogout)return;
   let live=true;
   async function prepare(){
    try{
@@ -24,7 +27,7 @@ export function WorkspacePicker(){
   }
   void prepare();return()=>{live=false}
  },[s]);
- if(cloudLogout)return <div className="workspace-picker"><strong>Supabase · Cloud</strong><small>{t("Test data only · UNA local","Simulasi saja · UNA lokal")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{location.reload()}}}>{t("Sign out","Keluar")}</button></div>
+ if(cloudLogout)return <div className="workspace-picker"><strong>AMS · {team?.role}</strong><small>{t("Test data only · UNA local","Simulasi saja · UNA lokal")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{resetTeam(false)}}}>{t("Sign out","Keluar")}</button></div>
  function change(value:string){
   if(isSaving()){setError(t("Save in progress. Try again.","Sedang menyimpan. Coba lagi."));return}
   if(value==="new"||value==="legacy"){
@@ -43,11 +46,12 @@ export function WorkspacePicker(){
  <option value="legacy">{t("Restore protected backup","Pulihkan cadangan terlindungi")}</option>
  </select>
  {error&&<small role="alert">{error}</small>}
- <small>{t("Staging · synthetic data only","Staging · data simulasi saja")}</small>
+ <small>{t("Demo Workspace","Workspace Demo")}</small>
  </div>
 }
 export function WorkspaceOverview(){
  const {t}=useApp(),s=useAuditStore();
  const stats=[[t("Audit programs","Program audit"),s?.rows.filter(r=>r.kind==="program").length??0,"internal/program"],[t("Open findings","Temuan terbuka"),s?.rows.filter(r=>r.kind==="finding"&&r.v.status!=="Closed").length??0,"internal/finding"],[t("Registered documents","Dokumen terdaftar"),s?.rows.filter(r=>r.kind==="document").length??0,"documents"],[t("Document relationships","Hubungan dokumen"),s?.mapping?.links.length??0,"documents/mapping"]] as const;
- return <section className="panel panel-pad workspace-overview"><h2>{cloudLogout?"Supabase · Cloud":spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
+ return <section className="panel panel-pad workspace-overview"><h2>{cloudLogout?"AMS · "+team?.role+"":spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
 }
+

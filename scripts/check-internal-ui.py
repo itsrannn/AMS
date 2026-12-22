@@ -139,7 +139,7 @@ try:
         def mock_cloud(route):
             req = route.request
             if "/token?" in req.url:
-                return route.fulfill(json={"access_token":"mock","user":{"id":"mock"}})
+                return route.fulfill(json={"access_token":"mock","refresh_token":"test","expires_in":3600,"user":{"id":"mock"}})
             if "/ams_access" in req.url:
                 return route.fulfill(json=[{"role":role}])
             if "/ams_viewer" in req.url:
@@ -153,11 +153,12 @@ try:
             return route.fulfill(json=[])
         page.route("https://*.supabase.co/**", mock_cloud)
         page.goto("http://localhost:4192/AMS-staging/#/internal/settings")
-        page.get_by_text("Supabase · Cloud workspace & backups",exact=True).click()
+        page.goto("http://localhost:4192/AMS-staging/#/login")
         page.locator('input[name=email]').fill("demo@example.invalid")
         page.locator('input[name=password]').fill("simulation")
         page.get_by_role("button",name="Sign in",exact=True).click()
-        page.get_by_role("button",name="Open cloud workspace",exact=True).click()
+        expect(page.get_by_role("button",name="Sign out",exact=True)).to_be_visible()
+        page.goto("http://localhost:4192/AMS-staging/#/documents")
         expect(dm.get_by_role("button",name="+ Document",exact=True)).to_be_visible()
         expect(dm.get_by_role("button",name="FR-TEST-100",exact=True)).to_have_count(0)
         dm.get_by_role("button",name="+ Document",exact=True).click()
@@ -167,11 +168,15 @@ try:
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
         assert remote[0]["revision"]==2
         page.reload()
+        expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        expect(page.get_by_label("Workspace",exact=True)).to_be_attached()
+        page.goto("http://localhost:4192/AMS-staging/#/documents")
         expect(dm.get_by_role("button",name="FR-TEST-100",exact=True)).to_be_visible()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_have_count(0)
         role="viewer"
         page.goto("http://localhost:4192/AMS-staging/#/internal/settings")
-        page.get_by_text("Supabase · Cloud workspace & backups",exact=True).click()
+        page.goto("http://localhost:4192/AMS-staging/#/login")
         page.locator('input[name=email]').fill("viewer@example.invalid")
         page.locator('input[name=password]').fill("simulation")
         page.get_by_role("button",name="Sign in",exact=True).click()
@@ -179,7 +184,9 @@ try:
         viewer.get_by_role("button",name="WI-SAMPLE-001 · Demo").click()
         expect(viewer.locator('[data-node="WI-SAMPLE-001"]')).to_be_visible()
         expect(viewer.get_by_role("button",name="Manage relationships")).to_have_count(0)
-        viewer.get_by_role("button",name="Sign out",exact=True).click()
+        page.evaluate("Date.now = () => new Date().getTime()+86400000; document.dispatchEvent(new Event('visibilitychange'))")
+        expect(page.locator("input[name=password]")).to_be_visible()
+        assert not page.evaluate("sessionStorage.getItem('ams.staging.team.v1')")
         page.goto("http://localhost:4192/AMS-staging/#/documents")
         # Protected workspace remains available with original passphrase.
         page.once("dialog",lambda d:d.accept("Legacy-test"))
@@ -200,3 +207,4 @@ try:
         print("PASS: private workspace, synthetic program, monitoring, PDF final, snapshot, reopen, mobile and unlock.")
 finally:
     server.terminate()
+
