@@ -1,3 +1,5 @@
+import type {Workspace} from "../documents/model";
+export type Member={email:string,role:"admin"|"viewer"|"owner",member_id:string|null}
 import {blank,type Store as LiveStore} from "./model";
 import type { readEnvelope } from "./vault";
 type Store = NonNullable<Awaited<ReturnType<typeof readEnvelope>>>;
@@ -37,6 +39,10 @@ export async function connectCloud(
       );
     return response;
   }
+  const members="/rest/v1/ams_access";
+  const shared="/rest/v1/ams_shared_docs";
+  const role:Member["role"]|undefined=(await (await api(members+"?select=role&member_id=eq."+encodeURIComponent(user.id))).json())[0]?.role;
+  if(!role) {await api("/auth/v1/logout?scope=local","POST");throw Error("DENIED")}
   const table = "/rest/v1/ams_workspaces";
   const object = (id: string) =>
     "/storage/v1/object/ams-staging/" + user.id + "/" + id + ".json";
@@ -69,9 +75,21 @@ export async function connectCloud(
     return rows[0];
   }
   return {
+    role,
+    members:async():Promise<Member[]>=> (await api(members+"?order=email")).json(),
+    allow:(email:string,role:string)=>api(members,"POST",{email:email.trim().toLowerCase(),role}),
+    revoke:(email:string)=>api(members+"?email=eq."+encodeURIComponent(email),"DELETE"),
+    shared:async():Promise<string[]>=> (await (await api(shared)).json()).map((r:{doc_id:string})=>r.doc_id),
+    share:(id:string,show:boolean)=>show?api(shared,"POST",{doc_id:id}):api(shared+"?doc_id=eq."+encodeURIComponent(id),"DELETE"),
+    async view():Promise<Workspace>{
+      const row=(await (await api("/rest/v1/ams_viewer")).json())[0]
+      if(!row)throw Error("DENIED")
+      return {...row.data,projects:[],checked:[],assessments:[]}
+    },
     async openLive(){
       const path="/rest/v1/ams_live";
       const rows=await (await api(path+"?select=revision,payload")).json();
+      if(!rows.length&&role!=="owner")throw Error("EMPTY")
       const first=rows[0]??(await (await api(path,"POST",{payload:blank()})).json())[0];
       let revision:number=first.revision;
       return {data:first.payload as LiveStore,write:async(payload:LiveStore)=>{

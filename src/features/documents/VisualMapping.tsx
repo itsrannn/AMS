@@ -13,7 +13,7 @@ function anchor(a:Point,b:Point):Point{
  const factor=Math.max(Math.abs(dx)/(CARD_W/2+2),Math.abs(dy)/(CARD_H/2+2),0.001);
  return {x:a.x+CARD_W/2+dx/factor,y:a.y+CARD_H/2+dy/factor}
 }
-export default function VisualMapping({w,focus,onFocus,onRelationships}:{w:Workspace,focus:string,onFocus:(id:string)=>void,onRelationships:()=>void}){
+export default function VisualMapping({w,focus,onFocus,onRelationships}:{w:Workspace,focus:string,onFocus:(id:string)=>void,onRelationships?:()=>void}){
  const {t}=useApp(),{ui}=useAuditLanguage();
  const [query,setQuery]=useState(""),[depth,setDepth]=useState("2"),[zoom,setZoom]=useState(1),[offsets,setOffsets]=useState<Record<string,Point>>({});
  const viewport=useRef<HTMLDivElement>(null), marker=useId().replace(/:/g,"");
@@ -47,7 +47,7 @@ export default function VisualMapping({w,focus,onFocus,onRelationships}:{w:Works
    </div>}
   </div>
   {!doc?<div className="vm-empty"><Network size={34}/><h3>{t("Choose a document to explore","Pilih dokumen untuk ditelusuri")}</h3><p>{t("Search by number or title to see its connected documents.","Cari berdasarkan nomor atau nama untuk melihat dokumen yang terhubung.")}</p></div>:<>
-   <div className="vm-header"><div><span className="vm-kicker">{t("Selected document","Dokumen fokus")}</span><h2>{doc.code}</h2><p>{doc.title}</p></div><button onClick={onRelationships}>{t("Manage relationships","Kelola hubungan")}</button></div>
+   <div className="vm-header"><div><span className="vm-kicker">{t("Selected document","Dokumen fokus")}</span><h2>{doc.code}</h2><p>{doc.title}</p></div>{onRelationships&&<button onClick={onRelationships}>{t("Manage relationships","Kelola hubungan")}</button>}</div>
    <div className="vm-toolbar">
     <div><strong>{graph.nodes.length-1} / {graph.total}</strong> {t("connected documents","dokumen terhubung")} · {graph.edges.length} {t("relationships","relasi")}</div>
     <label>{t("Depth","Kedalaman")} <select aria-label={t("Relationship depth","Kedalaman hubungan")} value={depth} onChange={e=>{setDepth(e.target.value);setOffsets({})}}><option value="1">{t("Direct only","Langsung saja")}</option><option value="2">2 {t("levels","tingkat")}</option><option value="3">3 {t("levels","tingkat")}</option><option value="all">{t("All connections","Semua hubungan")}</option></select></label>
@@ -65,7 +65,7 @@ export default function VisualMapping({w,focus,onFocus,onRelationships}:{w:Works
     </div>
    </div>
    <div className="vm-legend">{colors.map(([k,label])=><span key={k}><i className={k}/>{label}</span>)}<span>{t("Click to refocus · Drag nodes · arrows show saved direction","Klik untuk fokus · Geser dokumen · panah mengikuti arah tersimpan")}</span></div>
-   {!graph.total&&<p>{t("No connected documents yet. Add a relationship to expand the map.","Belum ada dokumen terhubung. Tambahkan hubungan untuk memperluas peta.")}</p>}
+   {!graph.total&&onRelationships&&<p>{t("No connected documents yet. Add a relationship to expand the map.","Belum ada dokumen terhubung. Tambahkan hubungan untuk memperluas peta.")}</p>}
    <details className="vm-links"><summary>{t("Relationship details","Detail hubungan")} ({graph.edges.length})</summary>{graph.edges.map((l,i)=><div key={i}><strong>{w.docs.find(d=>d.id===l.from)?.code}</strong> → {ui(l.kind)} → <strong>{w.docs.find(d=>d.id===l.to)?.code}</strong> {l.note&&"· "+l.note}</div>)}</details>
    <small>{t("Parent/form links are placed downward; references/specifications upstream (same-prefix references lateral); related processes lateral. For multiple paths, the shortest path determines layout. Arrows always show recorded links.","Hubungan induk/form ditempatkan ke bawah; acuan/spesifikasi ke atas (acuan prefix sama ke samping); proses terkait ke samping. Jika ada beberapa jalur, jalur terpendek menentukan tata letak. Panah selalu mengikuti relasi tercatat.")}</small>
   </>}

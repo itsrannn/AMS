@@ -134,11 +134,16 @@ try:
         page.get_by_role("button",name="Document Register",exact=True).click()
         expect(dm.get_by_role("button",name="+ Document",exact=True)).to_be_visible()
         # Exercise cloud isolation without credentials or network writes.
+        role = "owner"
         remote = []
         def mock_cloud(route):
             req = route.request
             if "/token?" in req.url:
                 return route.fulfill(json={"access_token":"mock","user":{"id":"mock"}})
+            if "/ams_access" in req.url:
+                return route.fulfill(json=[{"role":role}])
+            if "/ams_viewer" in req.url:
+                return route.fulfill(json=[{"data":{"docs":[{"id":"d","code":"WI-SAMPLE-001","title":"Demo"}],"links":[]}}])
             if "/ams_live" in req.url:
                 if req.method=="POST":
                     remote.append(dict(req.post_data_json, revision=1))
@@ -164,6 +169,18 @@ try:
         page.reload()
         expect(dm.get_by_role("button",name="FR-TEST-100",exact=True)).to_be_visible()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_have_count(0)
+        role="viewer"
+        page.goto("http://localhost:4192/AMS-staging/#/internal/settings")
+        page.get_by_text("Supabase · Cloud workspace & backups",exact=True).click()
+        page.locator('input[name=email]').fill("viewer@example.invalid")
+        page.locator('input[name=password]').fill("simulation")
+        page.get_by_role("button",name="Sign in",exact=True).click()
+        viewer=page.get_by_role("dialog")
+        viewer.get_by_role("button",name="WI-SAMPLE-001 · Demo").click()
+        expect(viewer.locator('[data-node="WI-SAMPLE-001"]')).to_be_visible()
+        expect(viewer.get_by_role("button",name="Manage relationships")).to_have_count(0)
+        viewer.get_by_role("button",name="Sign out",exact=True).click()
+        page.goto("http://localhost:4192/AMS-staging/#/documents")
         # Protected workspace remains available with original passphrase.
         page.once("dialog",lambda d:d.accept("Legacy-test"))
         page.get_by_label("Workspace",exact=True).select_option("legacy")

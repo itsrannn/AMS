@@ -1,3 +1,4 @@
+import {Sharing,Viewer} from "./Sharing";
 import { useState } from "react";
 import { useApp } from "../../app/context";
 import { connectCloud } from "./cloud";
@@ -29,7 +30,7 @@ export function CloudPanel() {
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       show(
-        code === "AUTH"
+        code==="DENIED"?t("No workspace access. Contact the owner.","Akses belum diberikan. Hubungi pemilik workspace."):code==="EMPTY"?t("Owner must open the workspace first.","Pemilik perlu membuka workspace terlebih dahulu."):code === "AUTH"
           ? t(
               "Check credentials or sign in again.",
               "Periksa email dan kata sandi atau masuk kembali.",
@@ -48,6 +49,7 @@ export function CloudPanel() {
       setBusy(false);
     }
   }
+  if(client?.role==="viewer")return <Viewer client={client} close={()=>setClient(undefined)}/>
   return (
     <details style={{ marginBlock: 20 }}>
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>
@@ -70,7 +72,7 @@ export function CloudPanel() {
             form.reset();
             void run(async () => {
               const c = await connectCloud(url, key, email, password);
-              setItems(await c.list());
+              setItems(c.role==="owner"?await c.list():[]);
               setClient(c);
             });
           }}
@@ -94,7 +96,9 @@ export function CloudPanel() {
         </form>
       ) : (
         <>
-          <p>{t("Open your separate cloud workspace. Changes save automatically. Refresh returns to local mode.","Buka workspace cloud terpisah. Perubahan otomatis tersimpan. Refresh kembali ke mode lokal.")}</p>
+          <strong>{client.role==="owner"?"Owner":"Admin"}</strong>
+          {client.role==="owner"&&<Sharing client={client}/>}
+          <p>{t("Open the shared staging workspace. Changes save automatically. Refresh returns to local mode.","Buka workspace staging bersama. Perubahan otomatis tersimpan. Refresh kembali ke mode lokal.")}</p>
           <div className="button-list">
             <button disabled={busy||!local} onClick={()=>void run(async()=>{
               if(!local)return;
@@ -102,7 +106,7 @@ export function CloudPanel() {
               enterCloud(local,live.data,live.write,client.logout);
               location.hash="/documents";
             })}>{t("Open cloud workspace","Buka workspace cloud")}</button>
-            <button
+            {client.role==="owner"&&<button
               disabled={busy}
               onClick={() => {
                 const name = prompt(
@@ -130,7 +134,7 @@ export function CloudPanel() {
               }}
             >
               {t("Save cloud copy", "Simpan salinan cloud")}
-            </button>
+            </button>}
             <button
               disabled={busy}
               onClick={() =>
