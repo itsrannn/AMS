@@ -69,7 +69,7 @@ try:
         # Exercise the shared vault and reverse form lookup in the staging bundle.
         page.goto("http://localhost:4192/AMS-staging/#/documents")
         dm = page.locator(".dm")
-        for number in ["FR-TEST-100", "WI-TEST-100", "SOP-TEST-100"]:
+        for number in ["FR-TEST-100", "WI-TEST-100", "SOP-TEST-100", "WI-TEST-200"]:
             dm.get_by_role("button", name="+ Dokumen", exact=True).click()
             dm.locator("form input[required]").nth(0).fill(number)
             dm.locator("form input[required]").nth(1).fill("Synthetic " + number)
@@ -78,11 +78,37 @@ try:
         page.get_by_role("button", name="Peta hubungan",exact=True).click()
         for source, target in [("SOP-TEST-100","WI-TEST-100"),("WI-TEST-100","FR-TEST-100")]:
             dm.get_by_label("Dokumen fokus").select_option(label=source + " · Synthetic " + source)
+            dm.get_by_label("Jenis").select_option("Induk dari" if source.startswith("SOP") else "Menggunakan form")
             dm.get_by_label("Dokumen terkait").select_option(label=target + " · Synthetic " + target)
             dm.get_by_role("button", name="Tambah hubungan").click()
             expect(dm.get_by_role("button", name="Lepas", exact=True)).to_have_count(1 if source.startswith("SOP") else 2)
         dm.get_by_label("Dokumen fokus").select_option(label="FR-TEST-100 · Synthetic FR-TEST-100")
         expect(dm.get_by_role("button", name="SOP-TEST-100", exact=True)).to_be_visible()
+        # Visual graph: a search has an upstream, a lateral and a downstream node.
+        dm.get_by_label("Dokumen fokus").select_option(label="WI-TEST-100 · Synthetic WI-TEST-100")
+        dm.get_by_label("Jenis").select_option("Proses terkait")
+        dm.get_by_label("Dokumen terkait").select_option(label="WI-TEST-200 · Synthetic WI-TEST-200")
+        dm.get_by_role("button",name="Tambah hubungan").click()
+        expect(dm.get_by_role("button",name="Lepas",exact=True)).to_have_count(3)
+        dm.get_by_role("button",name="Visual Mapping",exact=True).click()
+        dm.get_by_role("searchbox",name="Cari dokumen").fill("WI-TEST-100")
+        dm.get_by_role("searchbox",name="Cari dokumen").press("Enter")
+        expect(dm.locator('[data-node="WI-TEST-100"]')).to_have_attribute("aria-pressed","true")
+        expect(dm.locator('[data-node="SOP-TEST-100"]')).to_have_attribute("data-level","-1")
+        expect(dm.locator('[data-node="WI-TEST-200"]')).to_have_attribute("data-level","0")
+        expect(dm.locator('[data-node="FR-TEST-100"]')).to_have_attribute("data-level","1")
+        dm.get_by_label("Kedalaman hubungan").select_option("all")
+        dm.get_by_role("button",name="Sesuaikan diagram").click()
+        dm.locator('[data-node="FR-TEST-100"]').click()
+        expect(dm.locator('[data-node="FR-TEST-100"]')).to_have_attribute("aria-pressed","true")
+        expect(dm.locator('[data-node="SOP-TEST-100"]')).to_have_attribute("data-level","-2")
+        dm.get_by_role("button",name="Matriks hubungan",exact=True).click()
+        expect(dm.get_by_role("table")).to_contain_text("WI-TEST-200")
+        with page.expect_download() as matrix:
+            dm.get_by_role("button",name="Ekspor Excel",exact=True).click()
+        with zipfile.ZipFile(matrix.value.path()) as package:
+            assert "xl/workbook.xml" in package.namelist()
+        dm.get_by_role("button",name="Hubungan dokumen",exact=True).click()
         page.get_by_label("Ruang kerja",exact=True).select_option("demo:Restored")
         expect(page.get_by_label("Ruang kerja",exact=True)).to_have_value("demo:Restored")
         expect(dm.get_by_text("Daftarkan dokumen terlebih dahulu.",exact=True)).to_be_visible()

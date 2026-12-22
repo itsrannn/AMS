@@ -191,7 +191,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+  const title = page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -222,7 +222,7 @@ export function App() {
     </button>
   );
   const childNav=(path:string,Icon:typeof Gear,name:string)=>{
-    const selected=activePath===path||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
+    const selected=activePath===path||(path==="documents/mapping"&&activePath.startsWith("documents/mapping/"))||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
     return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.assign("#/"+path);setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
   };
   return (

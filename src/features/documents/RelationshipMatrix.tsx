@@ -1,0 +1,13 @@
+import {useState} from "react";
+import {useApp} from "../../app/context";
+import {useAuditLanguage} from "../internal-audit/language";
+import type {Workspace} from "./model";
+export default function RelationshipMatrix({w,onSelect}:{w:Workspace,onSelect:(id:string)=>void}){
+ const {t}=useApp(),{ui}=useAuditLanguage();
+ const [query,setQuery]=useState(""),[error,setError]=useState(""),[limit,setLimit]=useState(100);
+ const docs=new Map(w.docs.map(d=>[d.id,d]));
+ const rows=w.links.filter(l=>{const a=docs.get(l.from),b=docs.get(l.to);return [a?.code,a?.title,b?.code,b?.title,ui(l.kind),l.note].join(" ").toLowerCase().includes(query.trim().toLowerCase())});
+ const headings=[t("Source document","Dokumen sumber"),t("Relationship","Hubungan"),t("Related document","Dokumen terkait"),t("Section / notes","Poin / catatan")];
+ async function exportRows(){try{setError("");const Excel=(await import("exceljs")).default;const wb=new Excel.Workbook();const sheet=wb.addWorksheet("Relationships");sheet.addRow([headings[0],t("Source title","Nama sumber"),headings[1],headings[2],t("Related title","Nama terkait"),headings[3]]);for(const l of rows)sheet.addRow([docs.get(l.from)?.code,docs.get(l.from)?.title,ui(l.kind),docs.get(l.to)?.code,docs.get(l.to)?.title,l.note]);sheet.columns.forEach(c=>{c.width=30});sheet.getRow(1).font={bold:true};const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));const link=document.createElement("a");link.href=url;link.download="document-relationship-matrix.xlsx";link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){setError(String(e))}}
+ return <section className="dm-card"><div className="dm-row"><input type="search" aria-label={t("Filter relationships","Filter hubungan")} value={query} onChange={e=>{setQuery(e.target.value);setLimit(100)}} placeholder={t("Filter by document or relationship","Filter dokumen atau hubungan")}/><button onClick={()=>void exportRows()} disabled={!rows.length}>{t("Export Excel","Ekspor Excel")}</button></div>{error&&<p role="alert">{error}</p>}<p>{rows.length} {t("relationships","relasi")}</p><div className="vm-table"><table><thead><tr>{headings.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.slice(0,limit).map((l,i)=><tr key={i}><td><button onClick={()=>onSelect(l.from)}>{docs.get(l.from)?.code??l.from}</button><small>{docs.get(l.from)?.title}</small></td><td>{ui(l.kind)}</td><td><button onClick={()=>onSelect(l.to)}>{docs.get(l.to)?.code??l.to}</button><small>{docs.get(l.to)?.title}</small></td><td>{l.note}</td></tr>)}</tbody></table></div>{!rows.length&&<p>{t("No matching relationships.","Tidak ada hubungan yang sesuai.")}</p>}{rows.length>limit&&<button onClick={()=>setLimit(n=>n+100)}>{t("Show more","Tampilkan lagi")}</button>}</section>
+}

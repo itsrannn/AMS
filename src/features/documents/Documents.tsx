@@ -5,6 +5,9 @@ import {commit} from "../internal-audit/session";
 import {trace,type Workspace,type Meta} from "./model";
 import Registry from "./Registry";
 import Review from "./Review";
+import VisualMapping from "./VisualMapping";
+import RelationshipMatrix from "./RelationshipMatrix";
+import {useApp} from "../../app/context";
 import "./documents.css";
 
 function read(s:Store):Workspace{
@@ -18,15 +21,18 @@ function read(s:Store):Workspace{
 }
 import {useAuditLanguage} from "../internal-audit/language";
 const docRoutes=["","/mapping","/review","/impact"];
-function tabFromHash(){return Math.max(0,docRoutes.indexOf(location.hash.slice("#/documents".length)))}
+function tabFromHash(){const path=location.hash.slice("#/documents".length);return path.startsWith("/mapping")?1:Math.max(0,docRoutes.indexOf(path))}
+function viewFromHash(){return location.hash.endsWith("/visual")?"visual":location.hash.endsWith("/matrix")?"matrix":"relationships"}
 const tabs=["Master dokumen","Peta hubungan","Proyek review","Dampak revisi"];
 export default function Documents({s}:{s:Store}){
  const w=useMemo(()=>read(s),[s]);
- const {ui}=useAuditLanguage();
+ const {ui}=useAuditLanguage(); const {t}=useApp();
+ const [view,setView]=useState(viewFromHash);
  const [tab,setTab]=useState(tabFromHash),[focus,setFocus]=useState(""),[error,report]=useState("");
  const id=focus||w.docs[0]?.id||"";
- function changeTab(i:number){setTab(i);location.assign("#/documents"+docRoutes[i])}
- useEffect(()=>{const fn=()=>{if(location.hash.startsWith("#/documents"))setTab(tabFromHash())};window.addEventListener("hashchange",fn);return()=>window.removeEventListener("hashchange",fn)},[]);
+ function changeTab(i:number){setTab(i);if(i===1)setView("relationships");location.assign("#/documents"+docRoutes[i])}
+ function changeView(next:string){setView(next);location.assign("#/documents/mapping"+(next==="relationships"?"":"/"+next))}
+ useEffect(()=>{const fn=()=>{if(location.hash.startsWith("#/documents")){setTab(tabFromHash());setView(viewFromHash())}};window.addEventListener("hashchange",fn);return()=>window.removeEventListener("hashchange",fn)},[]);
  function select(next:string){setFocus(next);changeTab(1)}
  async function save(next:Workspace){
   const attachments={...s.mapping?.attachments};
@@ -55,8 +61,11 @@ export default function Documents({s}:{s:Store}){
  }
  return <section className="dm">
  <div className="dm-row"><span>{w.docs.length} {ui("dokumen")} · {w.links.length} {ui("relasi")} · {w.checked.length} {ui("pemetaan diperiksa")}</span></div>
+ {tab===1&&<div className="dm-row dm-map-tabs" role="group" aria-label={t("Mapping view","Tampilan mapping")}>
+ {[[t("Relationships","Hubungan dokumen"),"relationships"],[t("Visual Mapping","Visual Mapping"),"visual"],[t("Relationship Matrix","Matriks hubungan"),"matrix"]].map(([label,key])=><button key={key} aria-pressed={view===key} onClick={()=>changeView(key)}>{label}</button>)}
+ </div>}
  {error&&<p role="alert">{error}</p>}
- {tab===0?<Registry {...props}/>:tab>1?<Review key={tab} {...props} id={id} impact={tab===3}/>:!doc?<p>{ui("Daftarkan dokumen terlebih dahulu.")}</p>:<>
+ {tab===0?<Registry {...props}/>:tab>1?<Review key={tab} {...props} id={id} impact={tab===3}/>:view==="visual"?<VisualMapping w={w} focus={focus} onFocus={setFocus} onRelationships={()=>changeView("relationships")}/>:view==="matrix"?<RelationshipMatrix w={w} onSelect={next=>{setFocus(next);changeView("visual")}}/>:!doc?<p>{ui("Daftarkan dokumen terlebih dahulu.")}</p>:<>
  <section className="dm-card" key={id}>
  <select aria-label={ui("Dokumen fokus")} value={id} onChange={e=>select(e.target.value)}>{w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
  <h2>{doc.code} · {doc.title}</h2>
