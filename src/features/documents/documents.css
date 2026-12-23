@@ -77,3 +77,14 @@
 .dm-options input{accent-color:var(--accent)}
 .dm-options p{padding:12px}
 @media(max-width:500px){.dm-options label{grid-template-columns:20px 1fr}.dm-options span{grid-column:2}}
+
+.dm-focus{position:relative;min-width:0}
+.dm .dm-focus>input{width:100%;padding:12px 14px}
+.dm-suggestions{position:absolute;inset:calc(100% + 4px) 0 auto;z-index:5;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 32px #07172626;overflow:auto;max-height:48dvh;overscroll-behavior:contain}
+.dm-suggestions [role=option]{display:flex;align-items:center;gap:12px;cursor:pointer;padding:11px 14px;font-size:14px}
+.dm-suggestions [role=option]:is(:hover,[aria-selected=true]){background:color-mix(in srgb,var(--accent) 11%,transparent)}
+.dm-suggestions strong{min-width:132px}
+.dm-suggestions small{margin-left:auto}
+.dm-suggestions footer{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line)}
+.dm-suggestions footer small{margin:0 auto 0 0}
+@media(max-width:600px){.dm-suggestions [role=option]{flex-wrap:wrap;gap:4px}.dm-suggestions span{order:3;width:100%}}

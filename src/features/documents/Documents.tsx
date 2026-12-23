@@ -1,3 +1,4 @@
+import FocusSearch from "./FocusSearch";
 import {BulkLinks} from "./BulkLinks";
 import {useMemo,useState,useEffect} from "react";
 import {of,ids,type Store,type Row} from "../internal-audit/model";
@@ -76,7 +77,7 @@ export default function Documents({s}:{s:Store}){
  {error&&<p role="alert">{error}</p>}
  {tab===0?<Registry {...props}/>:tab>1?<Review key={tab} {...props} id={id} impact={tab===3}/>:view==="visual"?<VisualMapping w={w} focus={focus} onFocus={setFocus} onRelationships={()=>changeView("relationships")}/>:view==="matrix"?<RelationshipMatrix w={w} onSelect={next=>{setFocus(next);changeView("visual")}}/>:!doc?<p>{ui("Daftarkan dokumen terlebih dahulu.")}</p>:<>
  <section className="dm-card" key={id}>
- <select aria-label={ui("Dokumen fokus")} value={id} onChange={e=>select(e.target.value)}>{w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
+ <FocusSearch docs={w.docs} select={select}/>
  <h2>{doc.code} · {doc.title}</h2>
  <div className="dm-row"><span>{ui(checked?"Pemetaan diperiksa":"Pemetaan belum diperiksa")}</span>
  <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{ui(checked?"Buka kembali":"Tandai sudah diperiksa")}</button><BulkLinks w={w} save={save} doc={doc}/></div>
