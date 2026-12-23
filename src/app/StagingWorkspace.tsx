@@ -41,7 +41,7 @@ export function WorkspacePicker(){
  return <div className="workspace-picker">
  <label htmlFor="ams-workspace"><Building2 size={16}/><span>{t("Workspace","Ruang kerja")}</span></label>
  <select id="ams-workspace" value={currentSpace()} onChange={e=>change(e.target.value)}>
- {[...new Set(["demo:Default",...options,currentSpace()])].map(id=><option key={id} value={id}>{spaceLabel(id)}{id.startsWith("demo:")?"":" · "+t("Protected","Terlindungi")}</option>)}
+ {[...new Set(["demo:Demo Factory","demo:Default",...options,currentSpace()])].map(id=><option key={id} value={id}>{spaceLabel(id)}{id.startsWith("demo:")?"":" · "+t("Protected","Terlindungi")}</option>)}
  <option value="new">+ {t("New workspace","Workspace baru")}</option>
  <option value="legacy">{t("Restore protected backup","Pulihkan cadangan terlindungi")}</option>
  </select>
@@ -52,6 +52,8 @@ export function WorkspacePicker(){
 export function WorkspaceOverview(){
  const {t}=useApp(),s=useAuditStore();
  const stats=[[t("Audit programs","Program audit"),s?.rows.filter(r=>r.kind==="program").length??0,"internal/program"],[t("Open findings","Temuan terbuka"),s?.rows.filter(r=>r.kind==="finding"&&r.v.status!=="Closed").length??0,"internal/finding"],[t("Registered documents","Dokumen terdaftar"),s?.rows.filter(r=>r.kind==="document").length??0,"documents"],[t("Document relationships","Hubungan dokumen"),s?.mapping?.links.length??0,"documents/mapping"]] as const;
- return <section className="panel panel-pad workspace-overview"><h2>{cloudLogout?"AMS · "+team?.role+"":spaceLabel(currentSpace())}</h2><div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
+ return <section className="panel panel-pad workspace-overview"><h2>{cloudLogout?"AMS · "+team?.role+"":spaceLabel(currentSpace())}</h2>
+ {!cloudLogout && currentSpace()==="demo:Demo Factory" && <p>{t("Fictional factory · Trace a maintenance record from form to manual.","Pabrik fiktif · Telusuri catatan perawatan dari formulir hingga manual.")} <a href="#/documents/mapping/visual">{t("Explore mapping","Jelajahi peta")} · FR-ENG-100</a></p>}
+ <div className="workspace-stats">{stats.map(([label,value,path])=><a key={path} href={"#/"+path}><span>{label}</span><strong>{s?value:"—"}</strong></a>)}</div></section>
 }
 

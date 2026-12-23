@@ -21,7 +21,7 @@ const db = () =>
       d.createObjectStore("vault");
     },
   });
-let active = import.meta.env.MODE === "staging" ? sessionStorage.getItem("ams.staging.workspace") || "demo:Default" : "admin";
+let active = import.meta.env.MODE === "staging" ? sessionStorage.getItem("ams.staging.workspace") || "demo:Demo Factory" : "admin";
 export const guestSpace = () => active.startsWith("demo:");
 // Public demo key: convenience only, not protection for company data.
 export const guestPassphrase = "ams-public-staging-demo-only";
@@ -67,7 +67,9 @@ export async function unlock(pass: string, backup?: Envelope,preview=false) {
           ),
         ),
       )
-    : blank();
+    : import.meta.env.MODE === "staging" && keyId==="demo:Demo Factory" && !preview
+      ? await (await import("./showcase")).showcase()
+      : blank();
   if (
     data.version !== 1 ||
     !Array.isArray(data.rows) ||
