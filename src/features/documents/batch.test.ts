@@ -40,3 +40,15 @@ it("imports selected worksheets, keeps zeros and checks codes across files and p
   expect(preview(w,sheets,defaults,x=>x).issues.join(" ")).toContain("ABBR");
   expect(defaults.length).toBe(25);
 });
+
+it("infers alphanumeric department and type without a file hint",()=>{
+ const book=new Workbook();
+ const sheet=book.addWorksheet("Records");
+ sheet.addRow(["number","name"]);
+ sheet.addRow(["fr-wh1-001","Warehouse"]);
+ sheet.addRow(["WI-XYZ-002","Unknown"]);
+ const w:Workspace={docs:[],departments:[{abbr:"WH1",name:"Warehouse",id:"1"}],links:[],checked:[],assessments:[],projects:[]};
+ const result=preview(w,parse(book,"Records.xlsx",defaults),defaults,x=>x);
+ expect(result.docs.map(d=>[d.dept,d.category])).toEqual([["WH1","FR"],["","WI"]]);
+ expect(result.issues).toHaveLength(1);
+});

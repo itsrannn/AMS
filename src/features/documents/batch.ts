@@ -115,6 +115,12 @@ export function parse(
     };
   });
 }
+export function infer(code:string,w:Workspace){
+ const [prefix,owner,num]=documentKey(code).split("-");
+ const category=(w.types??defaults).find(c=>c.code===prefix&&c.active)?.code||"";
+ const matches=owner&&num?w.departments?.filter(d=>upper(d.abbr)===owner):[];
+ return {category,dept:matches?.length===1?owner:""};
+}
 type T = (en: string, id: string) => string;
 export function preview(
   w: Workspace,
@@ -141,7 +147,9 @@ export function preview(
           warn(t("Duplicate", "Duplikat"));
           continue;
         }
-        const input = upper(doc.dept) || upper(s.dept);
+        const inferred=infer(doc.code,w);
+        const input = upper(doc.dept) || inferred.dept || upper(s.dept);
+        if(owner&&num&&!input)warn(t("Unknown or ambiguous ABBR, left empty","ABBR tidak dikenal atau ambigu, dikosongkan")+" · "+owner);
         const depts = w.departments ?? [];
         const matches = input ? depts.filter(x=>upper(x.abbr)===input) : [];
         if(input && matches.length!==1){
@@ -157,7 +165,7 @@ export function preview(
           (s.type && category !== s.type) ||
           (catalog.has(prefix) && category !== prefix) ||
           (dept && type?.dept && upper(dept) !== type.dept) ||
-          (num && dept && upper(dept) !== owner && catalog.has(prefix))
+          (num && dept && upper(dept) !== owner)
         ) {
           warn(t("Check type or department", "Periksa jenis atau departemen"));
           continue;

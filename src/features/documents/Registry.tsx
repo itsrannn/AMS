@@ -1,3 +1,4 @@
+import {infer,defaults} from "./batch";
 import {Dialog} from "./Dialog";
 import {useApp} from "../../app/context";
 import {ImportPanel} from "./ImportPanel";
@@ -44,6 +45,15 @@ export default function Registry({w,save,select}: Props) {
   const [draft, edit] = useState<Doc | null>(null);
   const [query, search] = useState("");
 
+  const [preview,review]=useState(false);
+  const types=w.types??defaults;
+  const departments=w.departments??[];
+  const changes=new Map<string,string>();
+  for(const d of w.docs){
+    if(d.dept?.trim())continue;
+    const {dept}=infer(d.code,w);
+    if(dept)changes.set(d.id,dept);
+  }
   const [limit, show] = useState(50);
   const [busy, setBusy] = useState(false);
   const [error, report] = useState("");
@@ -60,6 +70,10 @@ export default function Registry({w,save,select}: Props) {
 
   async function commit(d: Doc) {
     const doc = {...d, code:d.code.trim(), title:d.title.trim()};
+    doc.dept=key(doc.dept||"");
+    if(doc.dept && w.docs.find(x=>x.id===doc.id)?.dept!==d.dept &&
+       departments.filter(x=>key(x.abbr)===doc.dept).length!==1)
+      throw Error(t("Choose a unique ABBR from the list","Pilih ABBR unik dari daftar"));
     if (!doc.code || !doc.title) throw Error("Isi nomor dan nama dokumen.");
     if (w.docs.some(x => x.id !== doc.id && documentKey(x.code) === documentKey(doc.code))) throw Error(ui("Nomor dokumen sudah terdaftar.")+" "+doc.code);
     const docs = doc.id ? w.docs.map(x => x.id === doc.id ? doc : x) : [{...doc,id:crypto.randomUUID()}, ...w.docs];
@@ -75,13 +89,38 @@ export default function Registry({w,save,select}: Props) {
       <button disabled={busy} onClick={()=>{report("");toggle(true)}}>{t("Import Excel","Impor Excel")}</button>
       <button disabled={busy} onClick={()=>run(()=>writeExcel(w.docs,w,t("Check department ABBR in Master Data","Periksa ABBR departemen di Master Data")))}>{ui("Ekspor Excel")}</button>
     </div>
+    {!!changes.size&&<div><button disabled={busy} onClick={()=>{report("");review(true)}}>{t("Fill missing departments","Isi departemen kosong")} ({changes.size})</button></div>}
+    {preview&&<Dialog busy={busy} title={t("Department preview","Pratinjau departemen")} close={()=>{review(false);report("")}}>
+      <form onSubmit={e=>{e.preventDefault();void run(async()=>{
+        await save({...w,docs:w.docs.map(d=>changes.has(d.id)?{...d,dept:changes.get(d.id)}:d)});
+        review(false);
+      })}}>
+      <small>{t("Only empty departments with a unique match will change.","Hanya departemen kosong dengan satu kecocokan yang akan diisi.")}</small>
+      <div className="dm-options">{w.docs.filter(d=>changes.has(d.id)).map(d=><p key={d.id}>{d.code} · {changes.get(d.id)} — {departments.find(x=>key(x.abbr)===changes.get(d.id))?.name}</p>)}</div>
+      {error&&<p role="alert">{error}</p>}
+      <footer><button type="button" disabled={busy} onClick={()=>{review(false);report("")}}>{ui("Batal")}</button><button className="dm-primary" disabled={busy}>{ui("Simpan")} ({changes.size})</button></footer>
+      </form>
+    </Dialog>}
     {importing && <ImportPanel w={w} save={save} close={()=>toggle(false)} template={()=>writeExcel([],w,"")}/>}
     {draft && <Dialog title={draft.id?t("Edit document","Edit dokumen"):t("New document","Tambah dokumen")} busy={busy} close={()=>{edit(null);report("")}}>
      <form onSubmit={e => {e.preventDefault(); void run(() => commit(draft));}}>
-      {(["code","title","dept","rev"] as const).map((field,i) =>
+      {(["code","title"] as const).map((field,i) =>
         <label key={field}>{ui(columns[i])}{i<2 ? " *" : ""}
-          <input required={i<2} disabled={busy} value={draft[field] ?? ""} onChange={e => edit({...draft,[field]:e.target.value})}/>
+          <input required={i<2} disabled={busy} value={draft[field] ?? ""} onChange={e => edit({...draft,[field]:e.target.value,...(field==="code"?infer(e.target.value,w):{})})}/>
         </label>)}
+      <label>{t("Document type","Jenis dokumen")}
+       <select disabled={busy} value={draft.category||""} onChange={e=>edit({...draft,category:e.target.value})}>
+       <option value="">—</option>
+       {draft.category&&!types.some(x=>x.code===draft.category)&&<option>{draft.category}</option>}
+       {types.filter(x=>x.active||x.code===draft.category).map(x=><option key={x.code} value={x.code}>{x.code} — {x.name}</option>)}
+       </select>
+      </label>
+      <label>{ui("Departemen")}
+       <input disabled={busy} list="dm-departments" autoComplete="off" placeholder={t("Search ABBR or name","Cari ABBR atau nama")} value={draft.dept||""} onChange={e=>edit({...draft,dept:e.target.value})}/>
+       <datalist id="dm-departments">{departments.filter(d=>d.abbr).map(d=><option key={d.id} value={d.abbr} label={d.name}/>)}</datalist>
+       <small>{departments.find(d=>d.abbr&&key(d.abbr)===key(draft.dept||""))?.name|| (draft.code.split("-").length>=3?t("No match. Select manually or leave blank.","Tidak ada kecocokan. Pilih manual atau kosongkan."):"")}</small>
+      </label>
+      <label>{ui("Revisi")}<input disabled={busy} value={draft.rev||""} onChange={e=>edit({...draft,rev:e.target.value})}/></label>
       <label>{ui("File editable (opsional)")}
         <input type="file" disabled={busy} onChange={e => {
           const file = e.target.files?.[0];
@@ -94,7 +133,7 @@ export default function Registry({w,save,select}: Props) {
       <button type="button" disabled={busy} onClick={() => {edit(null);report("");}}>{ui("Batal")}</button>
       <button disabled={busy} className="dm-primary">{ui("Simpan")}</button></footer>
     </form></Dialog>}
-    {!draft && error && <p role="alert">{error}</p>}
+    {!draft && !preview && error && <p role="alert">{error}</p>}
     <div className="dm-row">
       <input type="search" aria-label={ui("Cari dokumen")} placeholder={ui("Nomor, nama, departemen")} value={query} onChange={e => {search(e.target.value); show(50);}}/>
       <small>{filtered.length} {ui("hasil")}</small>
@@ -104,7 +143,7 @@ export default function Registry({w,save,select}: Props) {
       <button disabled={busy || !!draft} onClick={() => select(d.id)}>{d.code}</button>
       <span style={{flex:"1 1 180px", overflowWrap:"anywhere"}}>{d.title} <small>{d.category} {d.dept} {d.rev && "· Rev. " + d.rev}</small></span>
       {d.file && <button onClick={() => d.file && download(d.file,d.file.name)}>{ui("Unduh file")}</button>}
-      <button disabled={busy || !!draft} onClick={() => {report("");edit(d);}}>{ui("Edit")}</button>
+      <button disabled={busy || !!draft} onClick={() => {report("");edit({...d,category:d.category||infer(d.code,w).category,dept:d.dept||infer(d.code,w).dept});}}>{ui("Edit")}</button>
     </div>)}
     {filtered.length > limit && <button onClick={() => show(limit + 50)}>{ui("Tampilkan lagi")}</button>}
   </section>;
