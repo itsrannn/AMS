@@ -143,11 +143,12 @@ export function preview(
         }
         const input = upper(doc.dept) || upper(s.dept);
         const depts = w.departments ?? [];
-        let matches = input ? depts.filter((x) => upper(x.abbr) === input) : [];
-        if (input && !matches.length)
-          matches = depts.filter((x) => upper(x.name) === input);
-        const dept =
-          matches.length === 1 ? matches[0].abbr || matches[0].name : input;
+        const matches = input ? depts.filter(x=>upper(x.abbr)===input) : [];
+        if(input && matches.length!==1){
+          warn(t("Use a unique department ABBR from Master Data","Gunakan ABBR departemen unik dari Master Data")+" · "+input);
+          continue;
+        }
+        const dept=input;
         const category =
           upper(doc.category) || s.type || (catalog.has(prefix) ? prefix : "");
         const type = catalog.get(category);
@@ -156,8 +157,7 @@ export function preview(
           (s.type && category !== s.type) ||
           (catalog.has(prefix) && category !== prefix) ||
           (dept && type?.dept && upper(dept) !== type.dept) ||
-          (num && dept && upper(dept) !== owner && catalog.has(prefix)) ||
-          matches.length > 1
+          (num && dept && upper(dept) !== owner && catalog.has(prefix))
         ) {
           warn(t("Check type or department", "Periksa jenis atau departemen"));
           continue;
@@ -167,10 +167,6 @@ export function preview(
           warn(t("Invalid status", "Status tidak valid"));
           continue;
         }
-        if (input && !matches.length)
-          warn(
-            t("Unlinked ABBR · accepted", "ABBR belum terhubung · diterima"),
-          );
         seen.add(key);
         docs.push({
           ...doc,

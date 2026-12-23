@@ -1,3 +1,4 @@
+import {BulkLinks} from "./BulkLinks";
 import {useMemo,useState,useEffect} from "react";
 import {of,ids,type Store,type Row} from "../internal-audit/model";
 import {base64,bytes} from "../internal-audit/vault";
@@ -78,21 +79,7 @@ export default function Documents({s}:{s:Store}){
  <select aria-label={ui("Dokumen fokus")} value={id} onChange={e=>select(e.target.value)}>{w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
  <h2>{doc.code} · {doc.title}</h2>
  <div className="dm-row"><span>{ui(checked?"Pemetaan diperiksa":"Pemetaan belum diperiksa")}</span>
- <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{ui(checked?"Buka kembali":"Tandai sudah diperiksa")}</button></div>
- <form className="dm-row" onSubmit={e=>{
-  e.preventDefault();const values=new FormData(e.currentTarget);
-  const get=(key:string)=>String(values.get(key)||"").trim();
-  const other=get("other");
-  const [from,to]=get("direction")==="out"?[id,other]:[other,id];
-  const kind=get("kind");
-  if(!names.has(other)||other===id||!kind)return;
-  if(w.links.some(l=>l.from===from&&l.to===to&&l.kind===kind))return report(ui("Hubungan sudah tercatat."));
-  apply({...w,links:[...w.links,{from,to,kind,note:get("note")}],checked:w.checked.filter(k=>k!==from&&k!==to)})
- }}>
- <select aria-label={ui("Arah")} name="direction"><option value="out">{ui("Dokumen ini →")}</option><option value="in">{ui("Dokumen ini ←")}</option></select>
- <select name="kind" aria-label={ui("Jenis")}>{["Mengacu pada","Menggunakan form","Induk dari","Menggunakan spesifikasi","Proses terkait"].map(k=><option key={k} value={k}>{ui(k)}</option>)}</select>
- <select name="other" aria-label={ui("Dokumen terkait")} required defaultValue=""><option value="">{ui("Pilih dokumen")}</option>{w.docs.filter(d=>d.id!==id).map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}</select>
- <input name="note" placeholder={ui("Poin / keterangan")}/><button className="dm-primary">{ui("Tambah hubungan")}</button></form>
+ <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{ui(checked?"Buka kembali":"Tandai sudah diperiksa")}</button><BulkLinks w={w} save={save} doc={doc}/></div>
  <h3>{ui("Hubungan langsung")} ({links.length})</h3>
  {links.map((l,i)=><div className="dm-row" key={i}><button onClick={()=>select(l.from)}>{names.get(l.from)}</button> → {ui(l.kind)} → <button onClick={()=>select(l.to)}>{names.get(l.to)}</button>{l.note}
  <button onClick={()=>{if(confirm(ui("Hapus hubungan ini?")))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>{ui("Lepas")}</button></div>)}

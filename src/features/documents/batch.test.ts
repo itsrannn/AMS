@@ -11,7 +11,7 @@ it("imports selected worksheets, keeps zeros and checks codes across files and p
   wi.addRow(["WI-ENG-002", "", 7]);
   const form = b.addWorksheet("FR");
   form.addRow(["Nomor Dokumen", "Nama Dokumen", "Revisi", "Departemen"]);
-  form.addRow(["FR-ENG-001", "Record", "00", "Engineering"]);
+  form.addRow(["FR-ENG-001", "Record", "00", " eng "]);
   form.addRow(["fr-eng- 001", "Again", "00", "ENG"]);
   form.addRow(["FR-QAS-006", "Old", "00", "QAS"]);
   const pm = b.addWorksheet("PM");
@@ -36,5 +36,7 @@ it("imports selected worksheets, keeps zeros and checks codes across files and p
   expect(result.skipped).toBe(10);
   sheets[0].enabled = false;
   expect(preview(w, sheets, defaults, (x) => x).docs.length).toBe(1);
+  sheets[1].rows[0].doc.dept="Engineering";
+  expect(preview(w,sheets,defaults,x=>x).issues.join(" ")).toContain("ABBR");
   expect(defaults.length).toBe(25);
 });

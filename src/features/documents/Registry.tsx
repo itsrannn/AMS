@@ -1,3 +1,5 @@
+import {Dialog} from "./Dialog";
+import {useApp} from "../../app/context";
 import {ImportPanel} from "./ImportPanel";
 import {documentKey} from "./identity";
 import {useAuditLanguage} from "../internal-audit/language";
@@ -16,18 +18,29 @@ function download(blob: Blob, name: string) {
 const key = (s: string) => s.trim().toUpperCase();
 const columns = ["Nomor dokumen", "Nama dokumen", "Departemen", "Revisi"];
 
-async function writeExcel(docs: Doc[]) {
+async function writeExcel(docs: Doc[],w:Props["w"],message:string) {
   const Excel = (await import("exceljs")).default;
   const book = new Excel.Workbook();
   const sheet = book.addWorksheet("Master dokumen", { views: [{state: "frozen", ySplit: 1}] });
-  sheet.columns = [...columns,"category","status"].map((header,i) => ({header, width: [26,60,25,12,16,15][i], style: {numFmt:"@"}}));
+  sheet.columns = ["number","name","department","revision","category","status"].map((header,i) => ({header, width: [26,60,25,12,16,15][i], style: {numFmt:"@"}}));
   sheet.getRow(1).font = {bold: true};
-  docs.forEach(d => sheet.addRow([d.code, d.title, d.dept ?? "", d.rev ?? "",d.category??"",d.status??"Aktif"]));
+  sheet.getCell("C1").note="ABBR only / Singkatan saja (ENG, QAS, MRV)";
+  for(const d of docs){
+    const value=key(d.dept||"");
+    const departments=w.departments??[];
+    let found=departments.filter(x=>key(x.abbr)===value);
+    if(!found.length)found=departments.filter(x=>key(x.name)===value);
+    const abbr=value&&found.length===1?key(found[0].abbr):"";
+    if(value&&(!abbr||departments.filter(x=>key(x.abbr)===abbr).length!==1))throw Error(message+" · "+d.code+" · "+value);
+    sheet.addRow([d.code,d.title,abbr,d.rev??"",d.category??"",d.status??"Aktif"]);
+  }
   download(new Blob([await book.xlsx.writeBuffer()]), "Master-dokumen.xlsx");
 }
 
 export default function Registry({w,save,select}: Props) {
   const {ui}=useAuditLanguage();
+  const {t}=useApp();
+  const [importing,toggle]=useState(false);
   const [draft, edit] = useState<Doc | null>(null);
   const [query, search] = useState("");
 
@@ -52,22 +65,24 @@ export default function Registry({w,save,select}: Props) {
     const docs = doc.id ? w.docs.map(x => x.id === doc.id ? doc : x) : [{...doc,id:crypto.randomUUID()}, ...w.docs];
     await save({...w, docs});
     edit(null);
-    search("");
+    if(!d.id)search("");
   }
 
   return <section className="dm-card">
     <div className="dm-row">
       <h3>{ui("Master dokumen")} ({w.docs.length})</h3>
       <button disabled={busy || !!draft} className="dm-primary" onClick={() => {report(""); edit({id:"",code:"",title:""});}}>{ui("+ Dokumen")}</button>
-      <button disabled={busy} onClick={() => run(() => writeExcel(w.docs))}>{ui(w.docs.length ? "Ekspor Excel" : "Unduh templat Excel")}</button>
+      <button disabled={busy} onClick={()=>{report("");toggle(true)}}>{t("Import Excel","Impor Excel")}</button>
+      <button disabled={busy} onClick={()=>run(()=>writeExcel(w.docs,w,t("Check department ABBR in Master Data","Periksa ABBR departemen di Master Data")))}>{ui("Ekspor Excel")}</button>
     </div>
-    {!draft && <ImportPanel w={w} save={save}/>}
-    {draft && <form className="dm-row" onSubmit={e => {e.preventDefault(); void run(() => commit(draft));}}>
+    {importing && <ImportPanel w={w} save={save} close={()=>toggle(false)} template={()=>writeExcel([],w,"")}/>}
+    {draft && <Dialog title={draft.id?t("Edit document","Edit dokumen"):t("New document","Tambah dokumen")} busy={busy} close={()=>{edit(null);report("")}}>
+     <form onSubmit={e => {e.preventDefault(); void run(() => commit(draft));}}>
       {(["code","title","dept","rev"] as const).map((field,i) =>
-        <label key={field}>{ui(columns[i])}{i<2 ? " *" : ""}<br/>
+        <label key={field}>{ui(columns[i])}{i<2 ? " *" : ""}
           <input required={i<2} disabled={busy} value={draft[field] ?? ""} onChange={e => edit({...draft,[field]:e.target.value})}/>
         </label>)}
-      <label>{ui("File editable (opsional)")}<br/>
+      <label>{ui("File editable (opsional)")}
         <input type="file" disabled={busy} onChange={e => {
           const file = e.target.files?.[0];
           if (file) edit({...draft,file});
@@ -75,10 +90,11 @@ export default function Registry({w,save,select}: Props) {
         }}/>
       </label>
       {draft.file && <button disabled={busy} type="button" onClick={() => edit({...draft,file:undefined})}>{ui("Lepas")} {draft.file.name}</button>}
-      <button disabled={busy} className="dm-primary">{ui("Simpan")}</button>
+      {error && <p role="alert">{error}</p>}<footer>
       <button type="button" disabled={busy} onClick={() => {edit(null);report("");}}>{ui("Batal")}</button>
-    </form>}
-    {error && <p role="alert">{error}</p>}
+      <button disabled={busy} className="dm-primary">{ui("Simpan")}</button></footer>
+    </form></Dialog>}
+    {!draft && error && <p role="alert">{error}</p>}
     <div className="dm-row">
       <input type="search" aria-label={ui("Cari dokumen")} placeholder={ui("Nomor, nama, departemen")} value={query} onChange={e => {search(e.target.value); show(50);}}/>
       <small>{filtered.length} {ui("hasil")}</small>

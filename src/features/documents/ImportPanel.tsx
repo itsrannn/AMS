@@ -1,3 +1,4 @@
+import {Dialog} from "./Dialog";
 import { useMemo, useState } from "react";
 import { useApp } from "../../app/context";
 import type { Props, Category } from "./model";
@@ -6,8 +7,8 @@ import { cloudLogout } from "../internal-audit/session";
 
 export function ImportPanel({
   w,
-  save,
-}: {
+  save,close,template,
+}: {close:()=>void;template:()=>Promise<void>;
   w: Props["w"];
   save: Props["save"];
 }) {
@@ -44,7 +45,10 @@ export function ImportPanel({
       </option>
     ));
   return (
+    <Dialog title={t("Import Excel","Impor Excel")} busy={busy} close={close}>
     <section className="batch">
+    <p>{t("Required: number and name. For department, use a registered ABBR only (e.g. ENG).","Nomor dan nama wajib diisi. Untuk departemen, gunakan ABBR terdaftar saja (misalnya ENG).")}</p>
+    <button disabled={busy} onClick={()=>void run(template)}>{t("Download template","Unduh templat")}</button>
       <div className="dm-row">
         <label>
           {t("Import Excel", "Impor Excel")}
@@ -73,7 +77,7 @@ export function ImportPanel({
                   }
                   next.push(...parse(book, file.name, types));
                 }
-                set(next);
+                set(next.map(s=>({...s,dept:w.departments?.some(d=>upper(d.abbr)===s.dept)?s.dept:""})));
               });
             }}
           />
@@ -211,7 +215,7 @@ export function ImportPanel({
             >
               {t("Import valid rows", "Impor baris valid")}
             </button>
-            <button disabled={busy} onClick={() => set([])}>
+            <button disabled={busy} onClick={close}>
               {t("Cancel", "Batal")}
             </button>
           </div>
@@ -326,6 +330,6 @@ export function ImportPanel({
           </p>
         ))}
       </details>
-    </section>
+    </section></Dialog>
   );
 }
