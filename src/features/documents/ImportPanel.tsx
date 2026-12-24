@@ -266,8 +266,8 @@ export function ImportPanel({
                     t("Code", "Kode"),
                     t("Name", "Nama"),
                     t(
-                      "Department ABBR (blank for all)",
-                      "ABBR departemen (kosong untuk semua)",
+                      "Department ABBR (reference only)",
+                      "ABBR departemen (hanya referensi)",
                     ),
                     t("Group", "Grup"),
                   ][i]

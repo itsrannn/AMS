@@ -149,7 +149,18 @@ export function preview(
         }
         const inferred=infer(doc.code,w);
         const input = upper(doc.dept) || inferred.dept || upper(s.dept);
-        if(owner&&num&&!input)warn(t("Unknown or ambiguous ABBR, left empty","ABBR tidak dikenal atau ambigu, dikosongkan")+" · "+owner);
+        if (owner && num && !inferred.dept) {
+          warn(t("Unknown or ambiguous department ABBR", "ABBR departemen tidak dikenal atau ambigu")+" · "+owner);
+          continue;
+        }
+        if (owner && num && !catalog.has(prefix)) {
+          warn(t("Unknown document type", "Jenis dokumen tidak terdaftar")+" · "+prefix);
+          continue;
+        }
+        if (num && input && input !== owner) {
+          warn(t("Department differs from document number", "Departemen berbeda dari nomor dokumen")+" · "+input+" / "+owner);
+          continue;
+        }
         const depts = w.departments ?? [];
         const matches = input ? depts.filter(x=>upper(x.abbr)===input) : [];
         if(input && matches.length!==1){
@@ -163,11 +174,9 @@ export function preview(
         if (
           (category && (!type || !type.active)) ||
           (s.type && category !== s.type) ||
-          (catalog.has(prefix) && category !== prefix) ||
-          (dept && type?.dept && upper(dept) !== type.dept) ||
-          (num && dept && upper(dept) !== owner)
+          (catalog.has(prefix) && category !== prefix)
         ) {
-          warn(t("Check type or department", "Periksa jenis atau departemen"));
+          warn(t("Check document type", "Periksa jenis dokumen"));
           continue;
         }
         const status = upper(doc.status);

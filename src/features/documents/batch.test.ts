@@ -49,6 +49,23 @@ it("infers alphanumeric department and type without a file hint",()=>{
  sheet.addRow(["WI-XYZ-002","Unknown"]);
  const w:Workspace={docs:[],departments:[{abbr:"WH1",name:"Warehouse",id:"1"}],links:[],checked:[],assessments:[],projects:[]};
  const result=preview(w,parse(book,"Records.xlsx",defaults),defaults,x=>x);
- expect(result.docs.map(d=>[d.dept,d.category])).toEqual([["WH1","FR"],["","WI"]]);
+ expect(result.docs.map(d=>[d.dept,d.category])).toEqual([["WH1","FR"]]);
  expect(result.issues).toHaveLength(1);
+ expect(result.issues[0]).toContain("XYZ");
+});
+
+it("allows PP, SP and other types across departments while checking ABBRs and duplicates",()=>{
+ const book=new Workbook();
+ const sheet=book.addWorksheet("Master dokumen");
+ sheet.addRow(["number","name","department"]);
+ const codes=["PP-GLN-100","PP-OTB-100","PP-OTP-100","SP-GLN-100","SP-OTP-101","PM-OTB-002"];
+ codes.forEach((code,i)=>sheet.addRow([code,"Sample",i%2?code.split("-")[1]:""]));
+ sheet.addRow(["pp-gln- 100","Duplicate"]);
+ sheet.addRow(["PP-OTB-102","Mismatch","GLN"]);
+ sheet.addRow(["XYZ-OTB-103","Unknown type"]);
+ const w:Workspace={docs:[],departments:["GLN","OTB","OTP"].map(abbr=>({id:abbr,name:abbr,abbr})),links:[],checked:[],assessments:[],projects:[]};
+ const result=preview(w,parse(book,"09. pp sp bgr.xlsx",defaults),defaults,x=>x);
+ expect(result.docs.map(d=>d.code)).toEqual(codes);
+ expect(result.docs.map(d=>d.dept)).toEqual(codes.map(c=>c.split("-")[1]));
+ expect(result.skipped).toBe(3);
 });
