@@ -68,7 +68,7 @@ const Tracker = lazy(()=>import("../features/documents/Tracker"));
 const Patrol = lazy(()=>import("../features/patrol/Patrol"));
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
-const privateMode=!!sessionStorage.getItem(staging?"ams.staging.team.v1":"ams.production.team.v1")
+const privateMode=typeof window!=="undefined"&&!!sessionStorage.getItem(staging?"ams.staging.team.v1":"ams.production.team.v1")
 const planKey=staging?"ams.team.plan":"ams.production.team.plan"
 const compactKey=staging?"ams.staging.compact":"ams.production.compact"
 const storage = () => localAdapter(privateMode?{

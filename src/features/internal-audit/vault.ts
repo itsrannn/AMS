@@ -22,7 +22,7 @@ const db = () =>
     },
   });
 const workspaceKey=import.meta.env.MODE==="staging"?"ams.staging.workspace":"ams.production.workspace"
-let active = sessionStorage.getItem(workspaceKey) || "demo:Demo Factory";
+let active = typeof window==="undefined" ? "admin" : sessionStorage.getItem(workspaceKey) || "demo:Demo Factory";
 export const guestSpace = () => active.startsWith("demo:");
 // Public demo key: convenience only, not protection for company data.
 export const guestPassphrase = "ams-public-staging-demo-only";
