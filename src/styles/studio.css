@@ -205,3 +205,9 @@
 .studio .pt input[type=date]{max-width:100%;min-width:0;appearance:none}
 }
 }
+
+/* Long follow-up descriptions must fit the available dashboard track. */
+.home-left,.home-right{grid-template-columns:minmax(0,1fr)}
+.home-grid section,.home-grid .home-row{min-width:0;max-width:100%}
+.home-row>span{flex:1 1 0%;min-width:0}
+.home-row b{flex:none}
