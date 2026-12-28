@@ -140,7 +140,29 @@ export async function connectCloud(
     if (rows.length !== 1) throw Error("CONFLICT");
     return rows[0];
   }
+  async function patrolAccess(){
+    if(role==="viewer" || (await (await api("/auth/v1/user")).json()).id!==user.id) throw Error("DENIED");
+    const path=(id:string)=>{
+      if(!/^[a-z0-9-]+$/.test(id)) throw Error("ID");
+      return object("patrol-v1-"+id);
+    };
+    return {
+      scope:"cloud:"+user.id,
+      async get(id:string){return (await api(path(id))).json()},
+      async put(id:string,data:unknown){await api(path(id),"POST",data)},
+      async latest(){
+        const rows=await (await api("/storage/v1/object/list/ams-staging","POST",{
+          prefix:user.id+"/",search:"patrol-v1-book-",limit:1,sortBy:{column:"name",order:"desc"}
+        })).json();
+        if(!rows.length)return 0;
+        const m=/^patrol-v1-book-([0-9]+)\.json$/.exec(rows[0].name);
+        if(!m) throw Error("FORMAT");
+        return Number(m[1]);
+      }
+    }
+  }
   return {
+    patrolAccess,
     role,
     date,
     check: async () =>

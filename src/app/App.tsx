@@ -63,6 +63,7 @@ import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
 const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspacePicker})));
 const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
 const staging=import.meta.env.MODE==="staging";
+const Patrol = lazy(()=>import("../features/patrol/Patrol"));
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
 const privateMode=staging&&!!sessionStorage.getItem("ams.staging.team.v1")
@@ -73,6 +74,7 @@ const storage = () => localAdapter(privateMode?{
 }:window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
+  if (staging && path === "patrol") return "patrol";
   if ((path === "documents" || path.startsWith("documents/")) && staging) return "documents";
   if ((path === "internal" || path.startsWith("internal/")) && import.meta.env.MODE === "staging")
     return "internal";
@@ -198,7 +200,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+  const title = page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -264,6 +266,7 @@ export function App() {
           {staging ? <>
           <div className="ams-nav-scroll">
             {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
+            {nav("patrol",ListChecks,t("Daily Patrol","Patroli harian"))}
             <div className="nav-group">{t("Audit Management","Manajemen Audit")}</div>
             <button className="nav group-toggle" aria-expanded={auditMenu} onClick={()=>{setAuditMenu(!auditMenu);if(collapsed)collapse(false)}}><ClipboardList/><span>{t("Internal Audit","Audit Internal")}</span><ChevronDown size={13}/></button>
             {auditMenu&&<>
@@ -394,7 +397,7 @@ export function App() {
                 </div>
                 <h1>{title}</h1>
                 <p>
-                  {page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
+                  {page === "patrol" ? t("Test data only · Personal records","Data uji saja · Catatan pribadi") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
                         "Programs, findings and audit reports.",
                         "Program, temuan, dan laporan audit.",
@@ -415,7 +418,7 @@ export function App() {
                           )}
                 </p>
               </div>
-              {page !== "documents" && page !== "internal" && page !== "settings" && (
+              {page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -444,7 +447,7 @@ export function App() {
               </Notice>
             )}
             {staging && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
-            {page === "internal" || page === "documents" ? (
+            {page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
                 <Internal documents={page === "documents"} />
               </Suspense>
@@ -653,4 +656,3 @@ export function App() {
     </Context.Provider>
   );
 }
-
