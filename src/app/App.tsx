@@ -63,6 +63,7 @@ import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
 const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspacePicker})));
 const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
 const staging=import.meta.env.MODE==="staging";
+const Tracker = lazy(()=>import("../features/documents/Tracker"));
 const Patrol = lazy(()=>import("../features/patrol/Patrol"));
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
@@ -200,7 +201,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+  const title = activePath==="documents/changes" && staging ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -280,6 +281,7 @@ export function App() {
             {nav("planning",CalendarDays,t("External Audit / UNA","Audit Eksternal / UNA"))}
             <div className="nav-group">{t("Document Management","Manajemen Dokumen")}</div>
             {childNav("documents",Files,t("Document Register","Master dokumen"))}
+            {childNav("documents/changes",ListChecks,t("Document Change Tracker","Riwayat perubahan dokumen"))}
             {childNav("documents/mapping",Network,t("Document Mapping","Peta hubungan"))}
             {childNav("documents/review",ListChecks,t("Review Projects","Proyek review"))}
             {childNav("documents/impact",GitCompare,t("Revision Impact","Dampak revisi"))}
@@ -447,7 +449,7 @@ export function App() {
               </Notice>
             )}
             {staging && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
-            {page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
+            {activePath==="documents/changes" && staging ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
                 <Internal documents={page === "documents"} />
               </Suspense>

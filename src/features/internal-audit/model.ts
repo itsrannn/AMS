@@ -39,6 +39,7 @@ export type Archive = {
   snapshot: string;
 };
 export type Store = {
+  changes?: import("../documents/changes").Change[];
   mapping?: import("../documents/model").Meta;
   version: 1;
   rows: Row[];

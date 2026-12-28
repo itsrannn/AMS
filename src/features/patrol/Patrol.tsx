@@ -1,3 +1,4 @@
+import {Dictation} from "./Dictation"
 import {useEffect,useRef,useState,type FormEvent} from "react"
 import {Camera,Plus,ChevronRight,RefreshCw,ImagePlus,Printer} from "lucide-react"
 import {useApp} from "../../app/context"
@@ -121,6 +122,8 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
   e.preventDefault()
   if(!draft)return
   const mode=((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value
+  if(mode!=="draft"&&!draft.description.trim())return
+  if(mode==="close"&&(!draft.action.trim()||!draft.after.length))return
   const r=book.rounds.find(x=>x.id===draft.round)!
   const closed=mode==="close"||draft.status==="closed"
   void save(r,{...draft,status:mode==="draft"?"draft":closed?"closed":"open",closed:closed?draft.closed??new Date().toISOString():undefined},mode==="next")
@@ -133,13 +136,13 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const count=audit?audits.length:period.length
  const list=<div className="pt-list">{visible.map(f=><div className="pt-row" key={f.id}>
  {f.before[0]&&<Photo id={f.before[0]} repo={repo}/>}
- <button onClick={()=>{edit(f);window.scrollTo(0,0)}}><span><strong>{f.description||categories[f.category]||statuses.draft}</strong>
+ <button className="pt-edit" title={t("Edit finding","Edit temuan")} onClick={()=>{edit(f);window.scrollTo(0,0)}}><span><strong>{f.description||categories[f.category]||statuses.draft}</strong>
  <small>{f.dept} · {f.area} · {date(f.at)}</small>
  {f.due&&<small className={late(f)?"pt-alert":""}>{late(f)?t("Overdue","Terlambat"):t("Due","Tenggat")} · {f.due} {f.pic}</small>}</span>
  <b>{statuses[f.status]}</b><ChevronRight size={16}/></button></div>)}
  {!visible.length&&<p>{t("No findings here.","Belum ada temuan di sini.")}</p>}</div>
  return <div className="pt">
- <div className="pt-line pt-tools"><small role="status">{busy?t("Processing…","Memproses…"):!snapshot?"…":!repo.cloud?t("Demo · This browser only","Demo · Hanya di browser ini"):book.version>snapshot.base?t("Saved on device · Sync pending","Tersimpan di perangkat · Menunggu sinkronisasi"):error==="sync"?t("Device copy","Salinan perangkat"):t("Synced","Tersinkron")}</small>
+ <div className="pt-line pt-tools"><small role="status">{busy?t("Processing…","Memproses…"):!snapshot?"…":!repo.cloud?t("Demo · This browser only","Demo · Hanya di browser ini"):book.version>snapshot.base?t("Saved on device · Sync pending","Tersimpan di perangkat · Menunggu sinkronisasi"):error?t("Device copy","Salinan perangkat"):t("Synced","Tersinkron")}</small>
  {(repo.cloud||error)&&<button disabled={busy} onClick={()=>attempt(x=>x+1)}><RefreshCw size={15}/>{t("Refresh","Muat ulang")}</button>}</div>
  {error&&<p role="alert" className="pt-alert">{warning}</p>}
  <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void attach(Array.from(e.target.files??[]),"before");e.target.value=""}}/>
@@ -153,6 +156,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {draft[side].map(id=><span key={id}><Photo repo={repo} id={id}/>{!book.items.find(f=>f.id===draft.id)?.[side].includes(id)&&<button type="button" onClick={()=>update({[side]:draft[side].filter(x=>x!==id)})}>{t("Remove","Hapus")}</button>}</span>)}
  <label className="pt-file"><ImagePlus size={18}/>{t("Add","Tambah")}<input disabled={busy} type="file" multiple accept="image/*" onChange={e=>{void attach(Array.from(e.target.files??[]),side);e.target.value=""}}/></label></div>)}
  <label>{t("Finding","Temuan")} *<textarea required rows={3} value={draft.description} onChange={e=>update({description:e.target.value})}/></label>
+ <Dictation append={text=>edit(old=>old?{...old,description:[old.description,text].filter(Boolean).join(" ")}:old)}/>
  <div className="pt-grid">{([["category",t("Category","Kategori"),categories],["risk",t("Risk","Risiko"),risks]] as const).map(([key,label,options])=><label key={key}>{label} *<select required value={draft[key]} onChange={e=>update({[key]:e.target.value,...(key==="category"?{repeat:""}:{})})}><option value="">—</option>{Object.entries(options).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>)}
  <label>PIC<input value={draft.pic} onChange={e=>update({pic:e.target.value})}/></label>
  <label>{t("Follow-up date","Tanggal tindak lanjut")}<input type="date" value={draft.due} onChange={e=>update({due:e.target.value})}/></label></div>
@@ -164,7 +168,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <label>{t("Effectiveness check","Evaluasi efektivitas")}<textarea value={draft.effect||""} onChange={e=>update({effect:e.target.value})}/></label></details>
  {draft.status!=="closed"&&<small>{t("To close, add after evidence and verification notes.","Untuk menutup, tambahkan foto sesudah dan catatan verifikasi.")}</small>}
  <fieldset className="pt-actions" disabled={busy}>
- {draft.status==="draft"&&<button formNoValidate value="draft">{t("Save draft","Simpan draf")}</button>}
+ {draft.status==="draft"&&<button formNoValidate value="draft" disabled={!draft.before.length&&!draft.description.trim()}>{t("Save draft","Simpan draf")}</button>}
  <button className="pt-primary" value="save" disabled={!draft.description.trim()}>{t("Save","Simpan")}</button>
  {draft.status==="draft"&&active?.id===draft.round&&<button value="next" disabled={!draft.description.trim()}>{t("Save & next","Simpan & lanjut")}</button>}
  {draft.status!=="closed"&&<button disabled={!draft.after.length||!draft.action.trim()||!draft.description.trim()} value="close">{t("Verify & close","Verifikasi & tutup")}</button>}
@@ -176,6 +180,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <button disabled={busy} onClick={()=>save({...active,end:new Date().toISOString()})}>{t("Finish patrol","Akhiri patroli")}</button></div>
  <div className="pt-line"><button className="pt-primary" disabled={busy} onClick={()=>camera.current?.click()}><Camera size={20}/>{t("Capture finding","Foto temuan")}</button><button disabled={busy} onClick={()=>edit(fresh(active))}><Plus size={17}/>{t("Manual","Manual")}</button></div></>:
  <form onSubmit={e=>{e.preventDefault();void save({id:crypto.randomUUID(),start:new Date().toISOString(),dept:dept.trim(),area:area.trim()})}}>
+ {book.rounds.length>0&&<div className="pt-line"><small>{t("Use recent location","Pakai lokasi terakhir")}</small><button type="button" onClick={()=>{D(book.rounds[0].dept);A(book.rounds[0].area)}}>{book.rounds[0].dept} · {book.rounds[0].area}</button></div>}
  <div className="pt-grid"><label>{t("Department","Departemen")}<input list="pt-dept" required value={dept} placeholder={t("Code or name","Kode atau nama")} onChange={e=>D(e.target.value)}/></label>
  <label>{t("Area / machine","Area / mesin")}<input list="pt-area" required value={area} onChange={e=>A(e.target.value)}/></label></div>
  <button className="pt-primary" disabled={!snapshot||busy||!dept.trim()||!area.trim()}><Plus size={18}/>{t("Start patrol","Mulai patroli")}</button></form>}
