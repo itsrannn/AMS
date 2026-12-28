@@ -44,8 +44,8 @@ function Photo({repo,id}:{repo:Repo,id:string}){
 function Desk({repo,store}:{repo:Repo,store:Store}){
  const {t,p}=useApp()
  const [snapshot,set]=useState<Snapshot>(),[error,fail]=useState(""),[busy,wait]=useState(false)
- const [tab,show]=useState(0),[dept,D]=useState(""),[area,A]=useState(""),[draft,edit]=useState<Finding>()
- const [query,search]=useState(""),[filter,choose]=useState("all"),[selected,select]=useState(""),[discard,ask]=useState(false)
+ const [tab,show]=useState(()=>location.hash.endsWith("/follow-up")?1:0),[dept,D]=useState(""),[area,A]=useState(""),[draft,edit]=useState<Finding>()
+ const [query,search]=useState(""),[filter,choose]=useState(()=>location.hash.endsWith("/follow-up")?"pending":"all"),[selected,select]=useState(""),[discard,ask]=useState(false)
  const [from,start]=useState(""),[to,end]=useState(""),[audit,source]=useState(false)
  const [now,tick]=useState(()=>day())
  const lock=useRef(false),camera=useRef<HTMLInputElement>(null)
@@ -87,9 +87,9 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const pending=book.items.filter(f=>f.status!=="closed").sort((a,b)=>(a.due||"z").localeCompare(b.due||"z"))
  const late=(f:Finding)=>!!f.due&&f.due<now&&f.status!=="closed"
  const overdue=pending.filter(late).length
- const visible=tab===0?(active?book.items.filter(f=>f.round===active.id):pending.slice(0,5)):tab===1?book.items.filter(f=>(filter==="all"||filter===f.status||(filter==="late"&&late(f))||(filter==="today"&&f.due===now&&f.status!=="closed"))&&[f.dept,f.area,f.description,f.pic,categories[f.category]].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")):book.items.filter(f=>f.round===selected)
+ const visible=tab===0?(active?book.items.filter(f=>f.round===active.id):pending.slice(0,5)):tab===1?book.items.filter(f=>(filter==="all"||(filter==="pending"&&f.status!=="closed")||filter===f.status||(filter==="late"&&late(f))||(filter==="today"&&f.due===now&&f.status!=="closed"))&&[f.dept,f.area,f.description,f.pic,categories[f.category]].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")):book.items.filter(f=>f.round===selected)
  const warning=error==="conflict"?t("Changes on another device. Local copy retained. Resolve before syncing.","Ada perubahan di perangkat lain. Salinan lokal tetap ada. Selesaikan konflik sebelum sinkronisasi."):error==="photo"?t("Could not process photo. Try JPEG.","Foto gagal diproses. Coba JPEG."):error==="save"?t("Save failed. Keep this screen open and check storage.","Gagal menyimpan. Jangan tutup halaman. Periksa penyimpanan."):t("Sync unavailable. Check connection and retry.","Sinkronisasi gagal. Periksa koneksi lalu coba lagi.")
- function move(n:number){show(n);select("");window.scrollTo(0,0)}
+ function move(n:number){if(location.hash.endsWith("/follow-up"))history.replaceState(null,"","#/patrol");show(n);select("");window.scrollTo(0,0)}
  async function save(r:Round,f?:Finding,next=false){
   if(!snapshot||lock.current)return
   lock.current=true;wait(true)
@@ -151,7 +151,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {f.due&&<small className={late(f)?"pt-alert":""}>{late(f)?t("Overdue","Terlambat"):t("Due","Tenggat")} · {f.due} {f.pic}</small>}</span>
  <b>{statuses[f.status]}</b><ChevronRight size={16}/></button></div>)}
  {!visible.length&&<p>{t("No findings here.","Belum ada temuan di sini.")}</p>}</div>
- return <div className="pt">
+ return <div className="pt" data-view={draft?"edit":tab}>
  <div className="pt-line pt-tools"><small role="status">{busy?t("Processing…","Memproses…"):!snapshot?"…":!repo.cloud?t("Demo · This browser only","Demo · Hanya di browser ini"):book.version>snapshot.base?t("Saved on device · Sync pending","Tersimpan di perangkat · Menunggu sinkronisasi"):error?t("Device copy","Salinan perangkat"):t("Synced","Tersinkron")}</small>
  {(repo.cloud||error)&&<button disabled={busy} onClick={()=>attempt(x=>x+1)}><RefreshCw size={15}/>{t("Refresh","Muat ulang")}</button>}</div>
  {error&&<p role="alert" className="pt-alert">{warning}</p>}
@@ -188,8 +188,9 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {draft.status!=="closed"&&<button disabled={!draft.after.length||!draft.action.trim()||!draft.description.trim()} value="close">{t("Verify & close","Verifikasi & tutup")}</button>}
  </fieldset></form>:<>
  <div className="pt-tabs">{labels.map((l,i)=><button key={i} aria-pressed={tab===i} onClick={()=>move(i)}>{l}</button>)}</div>
- {tab===0&&<>
+ {tab===0&&<div className="round-layout">
  <div className="pt-card">
+ {!active&&<h2>{t("New patrol","Patroli baru")}</h2>}
  {active?<><div className="pt-line"><div><h2>{active.dept} · {active.area}</h2><small>{date(active.start)}</small></div>
  <button disabled={busy} onClick={()=>save({...active,end:new Date().toISOString()})}>{t("Finish patrol","Akhiri patroli")}</button></div>
  <div className="pt-line"><button className="pt-primary" disabled={busy} onClick={()=>camera.current?.click()}><Camera size={20}/>{t("Capture finding","Foto temuan")}</button><button disabled={busy} onClick={()=>edit(fresh(active))}><Plus size={17}/>{t("Manual","Manual")}</button></div></>:
@@ -200,8 +201,8 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <button className="pt-primary" disabled={!snapshot||busy||!dept.trim()||!area.trim()}><Plus size={18}/>{t("Start patrol","Mulai patroli")}</button></form>}
  </div>
  <div className="pt-stats">{([[t("Overdue","Terlambat"),overdue,"late"],[t("Due today","Hari ini"),pending.filter(f=>f.due===now).length,"today"],[statuses.draft,pending.filter(f=>f.status==="draft").length,"draft"]] as const).map(([l,n,k])=><button key={k} onClick={()=>{choose(k);search("");move(1)}}><strong className={k==="late"&&n?"pt-alert":""}>{n}</strong>{l}</button>)}</div>
- <h2>{active?t("This patrol","Sesi ini"):t("Next follow-ups","Tindak lanjut terdekat")}</h2>{list}</>}
- {tab===1&&<><div className="pt-grid"><label>{t("Search","Cari")}<input value={query} onChange={e=>search(e.target.value)}/></label><label>Status<select value={filter} onChange={e=>choose(e.target.value)}>{Object.entries({all:t("All","Semua"),late:t("Overdue","Terlambat"),today:t("Due today","Hari ini"),...statuses}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>{list}</>}
+ <section className="round-list"><h2>{active?t("This patrol","Sesi ini"):t("Next follow-ups","Tindak lanjut terdekat")}</h2>{list}</section></div>}
+ {tab===1&&<><div className="pt-grid"><label>{t("Search","Cari")}<input value={query} onChange={e=>search(e.target.value)}/></label><label>Status<select value={filter} onChange={e=>choose(e.target.value)}>{Object.entries({all:t("All","Semua"),pending:t("Pending","Tertunda"),late:t("Overdue","Terlambat"),today:t("Due today","Hari ini"),...statuses}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>{list}</>}
  {tab===2&&(scope?<><div className="pt-line pt-tools"><button onClick={()=>select("")}>{t("All rounds","Semua sesi")}</button><button onClick={()=>window.print()}><Printer size={16}/>{t("Print / PDF","Cetak / PDF")}</button></div>
  <h2>{scope.dept} · {scope.area}</h2><small>{date(scope.start)} – {scope.end?date(scope.end):"…"}</small>
  <strong>{visible.length} {t("records","catatan")} · {visible.filter(f=>f.status==="closed").length} {statuses.closed}</strong>{list}

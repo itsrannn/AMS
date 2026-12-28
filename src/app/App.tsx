@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Network,
+  Network, Camera, BookOpen,
   Files, GitCompare, Database, ListChecks, ChevronDown, FileText, Users, Building2, Archive,
   ShieldCheck,
   LayoutDashboard,
@@ -75,7 +75,7 @@ const storage = () => localAdapter(privateMode?{
 }:window.localStorage);
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
-  if (staging && path === "patrol") return "patrol";
+  if (staging && (path === "patrol"||path==="patrol/follow-up")) return "patrol";
   if ((path === "documents" || path.startsWith("documents/")) && staging) return "documents";
   if ((path === "internal" || path.startsWith("internal/")) && import.meta.env.MODE === "staging")
     return "internal";
@@ -94,7 +94,7 @@ export function App() {
     [page, setPage] = useState<Page>(route),
     [scenario, setScenario] = useState<Scenario>("proposed");
   const [dialog, open] = useState<Dialog>(null),
-    [collapsed, collapse] = useState(false),
+    [collapsed, collapse] = useState(()=>staging&&localStorage.getItem("ams.staging.compact")==="1"),
     [drawer, setDrawer] = useState(false),
     [present, setPresent] = useState(false);
   const [tab, setTab] = useState<"calendar" | "analysis" | "submission">(
@@ -102,8 +102,9 @@ export function App() {
     ),
     [message, notify] = useState(""),
     [storageError, setStorageError] = useState(loaded.error);
-  const [activePath,setActivePath]=useState(()=>location.hash.slice(2)|| (staging?"dashboard":"planning"));
-  const [auditMenu,setAuditMenu]=useState(true),[masterMenu,setMasterMenu]=useState(()=>/^#\/internal\/(plant|department|person|standard|document)$/.test(location.hash));
+  const [activePath,setActivePath]=useState(()=>location.hash.slice(2).split("?")[0]|| (staging?"dashboard":"planning"));
+  const [auditMenu,setAuditMenu]=useState(()=>location.hash.startsWith("#/internal")),[masterMenu,setMasterMenu]=useState(()=>/^#\/internal\/(plant|department|person|standard|document)$/.test(location.hash));
+  useEffect(()=>{if(staging)localStorage.setItem("ams.staging.compact",collapsed?"1":"0")},[collapsed])
   const [saved, setSaved] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const m = useMemo(() => calculate(p, scenario), [p, scenario]);
@@ -173,9 +174,9 @@ export function App() {
   useEffect(() => {
     const fn = () => {
       if(staging&&location.hash==="#/login"){location.reload();return}
-      setPage(route());
-      const path=location.hash.slice(2)||"dashboard";setActivePath(path);
-      if(/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
+      setPage(route());window.scrollTo(0,0);
+      const path=location.hash.slice(2).split("?")[0]||"dashboard";setActivePath(path);
+      if(path==="internal"||/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
       if(/^internal\/(plant|department|person|standard|document)$/.test(path))setMasterMenu(true);
       setDrawer(false);
     };
@@ -235,10 +236,11 @@ export function App() {
     const selected=activePath===path||(path==="documents/mapping"&&activePath.startsWith("documents/mapping/"))||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
     return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.assign("#/"+path);setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
   };
+  const section=page==="documents"?t("Documents","Dokumen"):page==="internal"?t("Audit & administration","Audit & administrasi"):page==="planning"?"UNA":t("Workspace","Ruang kerja")
   const shell=(<>
       <div
         className={
-          "shell " +
+          (staging?"shell studio ":"shell ") +
           (collapsed ? "collapsed " : "") +
           (drawer ? "drawer " : "") +
           (present ? "presentation" : "")
@@ -254,20 +256,20 @@ export function App() {
             }}
           />
         )}
-        <aside>
+        <aside id="app-navigation">
           <div className="brand">
             <div className="brand-icon">
               <ShieldCheck size={26} />
             </div>
             <div>
               <strong>AMS</strong>
-              <small>Integrated Management System</small>
+              <small>{staging?t("Audit workspace","Ruang kerja audit"):"Integrated Management System"}</small>
             </div>
           </div>
           {staging ? <>
           <div className="ams-nav-scroll">
             {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
-            {nav("patrol",ListChecks,t("Daily Patrol","Patroli harian"))}
+            {nav("patrol",Camera,t("Daily Patrol","Patroli harian"))}
             <div className="nav-group">{t("Audit Management","Manajemen Audit")}</div>
             <button className="nav group-toggle" aria-expanded={auditMenu} onClick={()=>{setAuditMenu(!auditMenu);if(collapsed)collapse(false)}}><ClipboardList/><span>{t("Internal Audit","Audit Internal")}</span><ChevronDown size={13}/></button>
             {auditMenu&&<>
@@ -346,6 +348,7 @@ export function App() {
         </aside>
         <main>
           <header className="topbar">
+            {staging&&<div className="studio-path"><BookOpen size={17}/>{section}</div>}
             {import.meta.env.MODE === "staging" && (
               <strong className="stage-mark">STAGING</strong>
             )}
@@ -358,12 +361,13 @@ export function App() {
               >
                 <Menu />
               </button>
-              <Factory size={16} />
+              {!staging&&<><Factory size={16} />
               {t("Workspace", "Ruang kerja")}
               <ChevronRight size={13} />
-              <strong>{title}</strong>
+              <strong>{title}</strong></>}
             </div>
             <div className="top-actions">
+              {staging&&!privateMode&&<a href="#/login" className="studio-login">{t("Sign in","Masuk")}</a>}
               <button
                 className="lang"
                 aria-label={t(
@@ -397,7 +401,7 @@ export function App() {
                     ? t("Workspace", "Ruang kerja")
                     : t("Audit workspace", "Ruang kerja audit")}
                 </div>
-                <h1>{title}</h1>
+                <h1>{title}</h1>{staging&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>
                 <p>
                   {page === "patrol" ? t("Test data only · Personal records","Data uji saja · Catatan pribadi") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
@@ -420,7 +424,8 @@ export function App() {
                           )}
                 </p>
               </div>
-              {page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
+              {page==="dashboard"&&staging&&<a className="studio-new" href="#/patrol"><Camera size={18}/>{t("Daily patrol","Patroli harian")}</a>}
+              {!(staging&&page==="dashboard")&&page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -449,7 +454,7 @@ export function App() {
               </Notice>
             )}
             {staging && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
-            {activePath==="documents/changes" && staging ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
+            {staging&&page==="dashboard" ? null : activePath==="documents/changes" && staging ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
                 <Internal documents={page === "documents"} />
               </Suspense>
@@ -593,6 +598,10 @@ export function App() {
             </footer>
           </div>
         </main>
+        {staging&&!present&&!drawer&&<nav className="studio-dock" aria-label={t("Quick navigation","Navigasi cepat")}>
+          {([["dashboard",LayoutDashboard,t("Home","Beranda")],["internal",ClipboardList,"Audit"],["patrol",Camera,t("Patrol","Patroli")],["documents",Files,t("Docs","Dokumen")]] as const).map(([id,Icon,label])=><a key={id} aria-current={page===id?"page":undefined} href={"#/"+id} onClick={()=>window.scrollTo(0,0)}><Icon size={20}/>{label}</a>)}
+          <button onClick={()=>setDrawer(true)}><Menu size={20}/>Menu</button>
+        </nav>}
         {present && (
           <button className="exit-present" onClick={() => setPresent(false)}>
             <Maximize size={15} />

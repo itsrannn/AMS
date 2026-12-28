@@ -32,7 +32,7 @@ export default function Documents({s}:{s:Store}){
  const w=useMemo(()=>read(s),[s]);
  const {ui}=useAuditLanguage(); const {t}=useApp();
  const [view,setView]=useState(viewFromHash);
- const [tab,setTab]=useState(tabFromHash),[focus,setFocus]=useState(""),[error,report]=useState("");
+ const [tab,setTab]=useState(tabFromHash),[focus,setFocus]=useState(()=>{const target=new URLSearchParams(location.hash.split("?")[1]).get("focus");return w.docs.find(d=>d.id===target)?.id??""}),[error,report]=useState("");
  const id=focus||w.docs[0]?.id||"";
  function changeTab(i:number){setTab(i);if(i===1)setView("relationships");location.assign("#/documents"+docRoutes[i])}
  function changeView(next:string){setView(next);location.assign("#/documents/mapping"+(next==="relationships"?"":"/"+next))}

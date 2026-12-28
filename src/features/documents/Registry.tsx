@@ -44,6 +44,11 @@ export default function Registry({w,save,select}: Props) {
   const [importing,toggle]=useState(false);
   const [draft, edit] = useState<Doc | null>(null);
   const [query, search] = useState("");
+  const [level,setLevel]=useState("all")
+  const verified=new Set(w.checked)
+  const connected=new Set(w.links.flatMap(l=>[l.from,l.to]))
+  const state=(id:string)=>verified.has(id)?"verified":connected.has(id)?"partial":"none"
+  const labels={verified:t("Verified","Terverifikasi"),partial:t("Partial","Sebagian"),none:t("Not reviewed","Belum diperiksa")}
 
   const [preview,review]=useState(false);
   const types=w.types??defaults;
@@ -57,7 +62,7 @@ export default function Registry({w,save,select}: Props) {
   const [limit, show] = useState(50);
   const [busy, setBusy] = useState(false);
   const [error, report] = useState("");
-  const filtered = w.docs.filter(d => key([d.code,d.title,d.dept,d.category].join(" ")).includes(key(query)));
+  const filtered = w.docs.filter(d => (level==="all"||state(d.id)===level)&&key([d.code,d.title,d.dept,d.category].join(" ")).replace(/[-_./\s]/g,"").includes(key(query).replace(/[-_./\s]/g,"")));
 
   async function run(job: () => Promise<void>) {
     if (busy) return;
@@ -82,7 +87,7 @@ export default function Registry({w,save,select}: Props) {
     if(!d.id)search("");
   }
 
-  return <section className="dm-card">
+  return <section className="dm-card studio-reg">
     <div className="dm-row">
       <h3>{ui("Master dokumen")} ({w.docs.length})</h3>
       <button disabled={busy || !!draft} className="dm-primary" onClick={() => {report(""); edit({id:"",code:"",title:""});}}>{ui("+ Dokumen")}</button>
@@ -136,15 +141,20 @@ export default function Registry({w,save,select}: Props) {
     {!draft && !preview && error && <p role="alert">{error}</p>}
     <div className="dm-row">
       <input type="search" aria-label={ui("Cari dokumen")} placeholder={ui("Nomor, nama, departemen")} value={query} onChange={e => {search(e.target.value); show(50);}}/>
+      <select aria-label={t("Mapping status","Status pemetaan")} value={level} onChange={e=>{setLevel(e.target.value);show(50)}}><option value="all">{t("All mapping states","Semua status pemetaan")}</option>{Object.entries(labels).map(([k,l])=><option value={k} key={k}>{l}</option>)}</select>
       <small>{filtered.length} {ui("hasil")}</small>
     </div>
     {!w.docs.length && <p>{ui("Tambahkan dokumen pertama atau impor daftar induk dari Excel.")}</p>}
-    {filtered.slice(0,limit).map(d => <div className="dm-row" key={d.id}>
+    {!filtered.length&&w.docs.length>0&&<p>{t("No matching documents.","Dokumen tidak ditemukan.")}</p>}
+    <div className="studio-records">
+    {!!filtered.length&&<div className="studio-record studio-cols"><span>{t("Number","Nomor")}</span><span>{t("Document title","Judul dokumen")}</span><span>Dept.</span><span>Rev.</span><span>{t("Mapping","Pemetaan")}</span><span/></div>}
+    {filtered.slice(0,limit).map(d => <div className="studio-record" key={d.id}>
       <button disabled={busy || !!draft} onClick={() => select(d.id)}>{d.code}</button>
-      <span style={{flex:"1 1 180px", overflowWrap:"anywhere"}}>{d.title} <small>{d.category} {d.dept} {d.rev && "· Rev. " + d.rev}</small></span>
+      <span>{d.title}</span><span>{d.dept||"—"}</span><span><i>Rev. </i>{d.rev||"—"}</span><span data-map={state(d.id)}>{labels[state(d.id)]}</span><div>
       {d.file && <button onClick={() => d.file && download(d.file,d.file.name)}>{ui("Unduh file")}</button>}
       <button disabled={busy || !!draft} onClick={() => {report("");edit({...d,category:d.category||infer(d.code,w).category,dept:d.dept||infer(d.code,w).dept});}}>{ui("Edit")}</button>
-    </div>)}
+    </div></div>)}
+    </div>
     {filtered.length > limit && <button onClick={() => show(limit + 50)}>{ui("Tampilkan lagi")}</button>}
   </section>;
 }

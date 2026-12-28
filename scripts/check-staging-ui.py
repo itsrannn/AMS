@@ -90,5 +90,37 @@ try:
   fit()
   assert not errors,errors
   print("Patrol: zero findings, image, draft, offline reload, analysis, ID, dark and responsive passed")
+  studio=browser.new_page(viewport={"width":360,"height":800})
+  studio.on("pageerror",lambda e:errors.append(str(e)))
+  studio.goto("http://localhost:4191/AMS-staging/#/dashboard")
+  def check_layout(name):
+   for width in [360,390,768,1024,1280,1366,1440,1920]:
+    studio.set_viewport_size({"width":width,"height":800})
+    assert studio.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(name,width)
+    if width<760:
+     expect(studio.locator(".studio-dock")).to_be_visible()
+     assert studio.locator(".studio-dock a").first.bounding_box()["height"]>=44
+   studio.set_viewport_size({"width":360,"height":800})
+  first=studio.locator(".home-left a[href*='focus=']").first
+  expect(first).to_be_visible(timeout=12000)
+  check_layout("dashboard")
+  code=first.locator("strong").inner_text()
+  first.click()
+  expect(studio.locator(".dm")).to_be_visible()
+  expect(studio.locator(".dm")).to_contain_text(code)
+  studio.locator('.studio-dock a[href="#/documents"]').click()
+  expect(studio.locator(".studio-records")).to_be_visible()
+  check_layout("register")
+  studio.locator(".studio-reg select").first.select_option("verified")
+  expect(studio.locator('[data-map=verified]').first).to_be_visible()
+  studio.locator(".studio-reg .dm-primary").first.click()
+  expect(studio.locator(".dm-dialog")).to_be_visible()
+  expect(studio.locator(".studio-dock")).not_to_be_visible()
+  studio.keyboard.press("Escape")
+  studio.locator('.studio-dock a[href="#/internal"]').click()
+  expect(studio.locator(".ia-content")).to_be_visible()
+  check_layout("audit")
+  assert not errors,errors
+  print("Dashboard, review links, register, filters, drawer and audit layouts passed")
   browser.close()
 finally:server.terminate()
