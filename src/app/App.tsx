@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Network, Camera, BookOpen,
+  Files, GitCompare, Database, ListChecks, ChevronDown, FileText, Users, Building2, Archive,
   ShieldCheck,
   LayoutDashboard,
   CalendarDays,
   ClipboardList,
-  ListChecks,
-  Files,
   Settings as Gear,
   PanelLeftClose,
   PanelLeftOpen,
@@ -60,14 +60,37 @@ import {
 } from "../features/una-planning/Overview";
 import { Settings } from "./Settings";
 import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
-const storage = () => localAdapter(window.localStorage);
+const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspacePicker})));
+const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
+const studioEnabled=import.meta.env.MODE!=="legacy";
+const staging=import.meta.env.MODE==="staging";
+const Tracker = lazy(()=>import("../features/documents/Tracker"));
+const Patrol = lazy(()=>import("../features/patrol/Patrol"));
+const Internal = lazy(() => import("../features/internal-audit/Internal"));
+const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
+const privateMode=typeof window!=="undefined"&&!!sessionStorage.getItem(staging?"ams.staging.team.v1":"ams.production.team.v1")
+const planKey=staging?"ams.team.plan":"ams.production.team.plan"
+const compactKey=staging?"ams.staging.compact":"ams.production.compact"
+const storage = () => localAdapter(privateMode?{
+ getItem:()=>sessionStorage.getItem(planKey),
+ setItem:(_:string,value:string)=>sessionStorage.setItem(planKey,value),
+ removeItem:()=>sessionStorage.removeItem(planKey)
+}:staging?window.localStorage:{
+ getItem:()=>localStorage.getItem("ams.production.demo.una.v1"),
+ setItem:(_:string,value:string)=>localStorage.setItem("ams.production.demo.una.v1",value),
+ removeItem:()=>localStorage.removeItem("ams.production.demo.una.v1")
+});
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
-  return path === "dashboard" || path === "settings" ? path : "planning";
+  if (studioEnabled && (path === "patrol"||path==="patrol/follow-up")) return "patrol";
+  if ((path === "documents" || path.startsWith("documents/")) && studioEnabled) return "documents";
+  if ((path === "internal" || path.startsWith("internal/")))
+    return "internal";
+  return path === "dashboard" || path === "settings" ? path : !path && studioEnabled ? "dashboard" : "planning";
 }
 function initial() {
   try {
-    return { p: storage().load() || demo(), error: false };
+    return { p: storage().load() || (privateMode?fresh():demo()), error: false };
   } catch {
     return { p: fresh(), error: true };
   }
@@ -78,7 +101,7 @@ export function App() {
     [page, setPage] = useState<Page>(route),
     [scenario, setScenario] = useState<Scenario>("proposed");
   const [dialog, open] = useState<Dialog>(null),
-    [collapsed, collapse] = useState(false),
+    [collapsed, collapse] = useState(()=>studioEnabled&&localStorage.getItem(compactKey)==="1"),
     [drawer, setDrawer] = useState(false),
     [present, setPresent] = useState(false);
   const [tab, setTab] = useState<"calendar" | "analysis" | "submission">(
@@ -86,6 +109,9 @@ export function App() {
     ),
     [message, notify] = useState(""),
     [storageError, setStorageError] = useState(loaded.error);
+  const [activePath,setActivePath]=useState(()=>location.hash.slice(2).split("?")[0]|| (studioEnabled?"dashboard":"planning"));
+  const [auditMenu,setAuditMenu]=useState(()=>location.hash.startsWith("#/internal")),[masterMenu,setMasterMenu]=useState(()=>/^#\/internal\/(plant|department|person|standard|document)$/.test(location.hash));
+  useEffect(()=>{if(studioEnabled)localStorage.setItem(compactKey,collapsed?"1":"0")},[collapsed])
   const [saved, setSaved] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const m = useMemo(() => calculate(p, scenario), [p, scenario]);
@@ -111,8 +137,8 @@ export function App() {
     if (!schema.safeParse(newPlan).success) {
       notify(
         t(
-          "Check the dates and field values. The official due date must follow the previous audit.",
-          "Periksa tanggal dan nilai isian. Jatuh tempo resmi harus setelah audit terakhir.",
+          "Check the dates and field values.",
+          "Periksa tanggal dan nilai isian.",
         ),
       );
       return false;
@@ -146,14 +172,19 @@ export function App() {
     }
   }
   function go(next: Page) {
-    location.hash = "/" + next;
+    location.assign("#/" + next);
     setPage(next);
+    setActivePath(next);
     setDrawer(false);
     window.scrollTo(0, 0);
   }
   useEffect(() => {
     const fn = () => {
-      setPage(route());
+      if(studioEnabled&&location.hash==="#/login"){location.reload();return}
+      setPage(route());window.scrollTo(0,0);
+      const path=location.hash.slice(2).split("?")[0]||"dashboard";setActivePath(path);
+      if(path==="internal"||/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
+      if(/^internal\/(plant|department|person|standard|document)$/.test(path))setMasterMenu(true);
       setDrawer(false);
     };
     window.addEventListener("hashchange", fn);
@@ -178,12 +209,14 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title =
-    page === "planning"
-      ? t("UNA Planning", "Perencanaan UNA")
-      : page === "dashboard"
-        ? t("Dashboard", "Dasbor")
-        : t("Settings", "Pengaturan");
+  const title = activePath==="documents/changes" && studioEnabled ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+    page === "internal"
+      ? t("Internal Audit", "Audit Internal")
+      : page === "planning"
+        ? t("UNA Planning", "Perencanaan UNA")
+        : page === "dashboard"
+          ? t("Dashboard", "Dasbor")
+          : t("Settings", "Pengaturan");
   const dialogs = {
     config: t("Audit configuration", "Konfigurasi audit"),
     schedule: t("Operating schedule", "Jadwal operasi"),
@@ -206,30 +239,15 @@ export function App() {
       <span>{name}</span>
     </button>
   );
-  return (
-    <Context.Provider
-      value={{
-        p,
-        save,
-        clear,
-        m,
-        t,
-        label,
-        fmt,
-        weekday,
-        present,
-        setPresent,
-        scenario,
-        setScenario,
-        open,
-        notify,
-        message,
-        go,
-      }}
-    >
+  const childNav=(path:string,Icon:typeof Gear,name:string)=>{
+    const selected=activePath===path||(path==="documents/mapping"&&activePath.startsWith("documents/mapping/"))||(path==="internal/program"&&activePath==="internal")||(path==="documents"&&activePath==="documents/register");
+    return <button title={name} aria-current={selected?"page":undefined} className={"nav subnav "+(selected?"active":"")} onClick={()=>{location.assign("#/"+path);setDrawer(false);window.scrollTo(0,0)}}><Icon/><span>{name}</span></button>
+  };
+  const section=page==="documents"?t("Documents","Dokumen"):page==="internal"?t("Audit & administration","Audit & administrasi"):page==="planning"?"UNA":t("Workspace","Ruang kerja")
+  const shell=(<>
       <div
         className={
-          "shell " +
+          (studioEnabled?"shell studio ":"shell ") +
           (collapsed ? "collapsed " : "") +
           (drawer ? "drawer " : "") +
           (present ? "presentation" : "")
@@ -245,41 +263,84 @@ export function App() {
             }}
           />
         )}
-        <aside>
+        <aside id="app-navigation">
           <div className="brand">
             <div className="brand-icon">
               <ShieldCheck size={26} />
             </div>
             <div>
               <strong>AMS</strong>
-              <small>Audit Management System</small>
+              <small>{studioEnabled?t("Audit workspace","Ruang kerja audit"):"Integrated Management System"}</small>
             </div>
           </div>
+          {studioEnabled ? <>
+          <div className="ams-nav-scroll">
+            {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
+            {nav("patrol",Camera,t("Daily Patrol","Patroli harian"))}
+            <div className="nav-group">{t("Audit Management","Manajemen Audit")}</div>
+            <button className="nav group-toggle" aria-expanded={auditMenu} onClick={()=>{setAuditMenu(!auditMenu);if(collapsed)collapse(false)}}><ClipboardList/><span>{t("Internal Audit","Audit Internal")}</span><ChevronDown size={13}/></button>
+            {auditMenu&&<>
+              {childNav("internal/program", ClipboardList,t("Audit Program","Program audit"))}
+              {childNav("internal/group", CalendarDays,t("Audit Execution","Jadwal & grup audit"))}
+              {childNav("internal/finding", ListChecks,t("Findings & CAPA","Temuan audit"))}
+              {childNav("internal/monitor", ChartColumn,t("Monitoring","Monitoring"))}
+              {childNav("internal/reports", FileText,t("Reports","Dokumen & laporan"))}
+              {childNav("internal/archives", Archive,t("Archives","Arsip audit"))}
+            </>}
+            {nav("planning",CalendarDays,t("External Audit / UNA","Audit Eksternal / UNA"))}
+            <div className="nav-group">{t("Document Management","Manajemen Dokumen")}</div>
+            {childNav("documents",Files,t("Document Register","Master dokumen"))}
+            {childNav("documents/changes",ListChecks,t("Document Change Tracker","Riwayat perubahan dokumen"))}
+            {childNav("documents/mapping",Network,t("Document Mapping","Peta hubungan"))}
+            {childNav("documents/review",ListChecks,t("Review Projects","Proyek review"))}
+            {childNav("documents/impact",GitCompare,t("Revision Impact","Dampak revisi"))}
+            <div className="nav-group">{t("Administration","Administrasi")}</div>
+            <button className="nav group-toggle" aria-expanded={masterMenu} onClick={()=>{setMasterMenu(!masterMenu);if(collapsed)collapse(false)}}><Database/><span>{t("Master Data","Data induk")}</span><ChevronDown size={13}/></button>
+            {masterMenu&&<>
+              {childNav("internal/plant",Building2,t("Plants","Plant"))}
+              {childNav("internal/department",Database,t("Departments","Departemen"))}
+              {childNav("internal/person",Users,t("Personnel","Personel"))}
+              {childNav("internal/standard",FileText,t("Standards & Clauses","Standar & klausul"))}
+              {childNav("internal/document",Files,t("Document Metadata","Prosedur & dokumen"))}
+            </>}
+            {childNav("internal/templates",FileText,t("Template Library","Template dokumen"))}
+            {childNav("internal/settings",Gear,t("Workspace Settings","Pengaturan modul"))}
+          </div>
+          <Suspense fallback={null}><WorkspacePicker/></Suspense>
+          </> : <>
           <div className="nav-group">{t("Workspace", "Ruang kerja")}</div>
           {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
           {nav("planning", CalendarDays, t("UNA Planning", "Perencanaan UNA"))}
           <div className="nav-group">
             {t("Audit management", "Manajemen audit")}
           </div>
-          {(
-            [
-              [ClipboardList, t("Audit Findings", "Temuan Audit")],
-              [ListChecks, t("Corrective Actions", "Tindakan Korektif")],
-              [Files, t("Audit Reports", "Laporan Audit")],
-            ] as const
-          ).map(([Icon, name]) => (
-            <div
-              key={name}
-              className="nav future"
-              title={name + " · " + t("Coming soon", "Segera hadir")}
-            >
-              <Icon />
-              <span>
-                {name}
-                <small>{t("Coming soon", "Segera hadir")}</small>
-              </span>
-            </div>
-          ))}
+          {import.meta.env.MODE === "staging"
+            ? nav(
+                "internal",
+                ClipboardList,
+                t("Internal Audit", "Audit Internal"),
+              )
+            : (
+                [
+                  [ClipboardList, t("Audit Findings", "Temuan Audit")],
+                  [ClipboardList, t("Corrective Actions", "Tindakan Korektif")],
+                  [ClipboardList, t("Audit Reports", "Laporan Audit")],
+                ] as const
+              ).map(([Icon, name]) => (
+                <div
+                  key={name}
+                  className="nav future"
+                  title={name + " · " + t("Coming soon", "Segera hadir")}
+                >
+                  <Icon />
+                  <span>
+                    {name}
+                    <small>{t("Coming soon", "Segera hadir")}</small>
+                  </span>
+                </div>
+              ))}
+          {import.meta.env.MODE === "staging" && nav("documents", Network, t("Documents","Dokumen"))}
+          </>}
           <div className="nav-bottom">
             {nav("settings", Gear, t("Settings", "Pengaturan"))}
             <button
@@ -294,6 +355,10 @@ export function App() {
         </aside>
         <main>
           <header className="topbar">
+            {studioEnabled&&<div className="studio-path"><BookOpen size={17}/>{section}</div>}
+            {import.meta.env.MODE === "staging" && (
+              <strong className="stage-mark">STAGING</strong>
+            )}
             <div className="breadcrumbs">
               <button
                 ref={mobileToggle}
@@ -303,12 +368,13 @@ export function App() {
               >
                 <Menu />
               </button>
-              <Factory size={16} />
+              {!studioEnabled&&<><Factory size={16} />
               {t("Workspace", "Ruang kerja")}
               <ChevronRight size={13} />
-              <strong>{title}</strong>
+              <strong>{title}</strong></>}
             </div>
             <div className="top-actions">
+              {studioEnabled&&!privateMode&&<a href="#/login" className="studio-login">{t("Sign in","Masuk")}</a>}
               <button
                 className="lang"
                 aria-label={t(
@@ -342,25 +408,31 @@ export function App() {
                     ? t("Workspace", "Ruang kerja")
                     : t("Audit workspace", "Ruang kerja audit")}
                 </div>
-                <h1>{title}</h1>
+                <h1>{title}</h1>{studioEnabled&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>}
                 <p>
-                  {page === "planning"
+                  {page === "patrol" ? privateMode?t("Personal records","Catatan pribadi"):t("Demo · Test data only","Demo · Data uji saja") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
-                        "Unannounced audit scheduling and site readiness.",
-                        "Penjadwalan audit tanpa pemberitahuan dan kesiapan lokasi.",
+                        "Programs, findings and audit reports.",
+                        "Program, temuan, dan laporan audit.",
                       )
-                    : page === "dashboard"
+                    : page === "planning"
                       ? t(
-                          "Audit cycle overview and planning indicators.",
-                          "Ikhtisar siklus audit dan indikator perencanaan.",
+                          "Unannounced audit scheduling and site readiness.",
+                          "Penjadwalan audit tanpa pemberitahuan dan kesiapan lokasi.",
                         )
-                      : t(
-                          "Manage display preferences and local planning data.",
-                          "Kelola preferensi tampilan dan data perencanaan lokal.",
-                        )}
+                      : page === "dashboard"
+                        ? t(
+                            "Audit cycle overview and planning indicators.",
+                            "Ikhtisar siklus audit dan indikator perencanaan.",
+                          )
+                        : t(
+                            "Manage display preferences and local planning data.",
+                            "Kelola preferensi tampilan dan data perencanaan lokal.",
+                          )}
                 </p>
               </div>
-              {page !== "settings" && (
+              {page==="dashboard"&&studioEnabled&&<a className="studio-new" href="#/patrol"><Camera size={18}/>{t("Daily patrol","Patroli harian")}</a>}
+              {!(studioEnabled&&page==="dashboard")&&page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -388,8 +460,25 @@ export function App() {
                 )}
               </Notice>
             )}
-            {page === "settings" ? (
+            {studioEnabled && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
+            {studioEnabled&&page==="dashboard" ? null : activePath==="documents/changes" && studioEnabled ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && studioEnabled ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
+              <Suspense fallback={<p>Loading…</p>}>
+                <Internal documents={page === "documents"} />
+              </Suspense>
+            ) : page === "settings" ? (
               <Settings />
+            ) : !m.w.due ? (
+              <section className="panel panel-pad">
+                <p>
+                  {t(
+                    "Enter the certificate expiry to calculate the audit window.",
+                    "Isi tanggal kedaluwarsa sertifikat untuk menghitung jendela audit.",
+                  )}
+                </p>
+                <button onClick={() => open("config")}>
+                  {t("Configure audit", "Konfigurasi audit")}
+                </button>
+              </section>
             ) : (
               <>
                 <WindowHeader />
@@ -505,7 +594,7 @@ export function App() {
             <footer>
               <span>
                 <HardDrive size={14} />
-                {t("Browser-local workspace", "Ruang kerja lokal browser")}
+                {t("Storage mode in workspace selector", "Mode penyimpanan di pemilih workspace")}
               </span>
               {saved && (
                 <span>
@@ -516,6 +605,10 @@ export function App() {
             </footer>
           </div>
         </main>
+        {studioEnabled&&!present&&!drawer&&<nav className="studio-dock" aria-label={t("Quick navigation","Navigasi cepat")}>
+          {([["dashboard",LayoutDashboard,t("Home","Beranda")],["internal",ClipboardList,"Audit"],["patrol",Camera,t("Patrol","Patroli")],["documents",Files,t("Docs","Dokumen")]] as const).map(([id,Icon,label])=><a key={id} aria-current={page===id?"page":undefined} href={"#/"+id} onClick={()=>window.scrollTo(0,0)}><Icon size={20}/>{label}</a>)}
+          <button onClick={()=>setDrawer(true)}><Menu size={20}/>Menu</button>
+        </nav>}
         {present && (
           <button className="exit-present" onClick={() => setPresent(false)}>
             <Maximize size={15} />
@@ -556,6 +649,28 @@ export function App() {
           </div>
         )}
       </div>
+    </>)
+    return (<Context.Provider
+      value={{
+        p,
+        save,
+        clear,
+        m,
+        t,
+        label,
+        fmt,
+        weekday,
+        present,
+        setPresent,
+        scenario,
+        setScenario,
+        open,
+        notify,
+        message,
+        go,
+      }}
+    >
+{studioEnabled&&(privateMode||activePath==="login")?<Suspense fallback={null}><TeamGate>{shell}</TeamGate></Suspense>:shell}
     </Context.Provider>
   );
 }

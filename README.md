@@ -1,4 +1,4 @@
-# AMS — Audit Management System
+# AMS — Integrated Management System Platform
 
 A browser-based planning workspace for an internal manufacturing auditor. Phase 1 covers the interactive unannounced audit (UNA) planner. The initial screen shows a **sample plan** with an audit on 23–24 November 2026. Use **Settings → Reset planning** to start a site plan. The sample contains fictional exclusions and no company records.
 
@@ -109,3 +109,35 @@ The build job has read-only repository access. Only the deployment job receives 
 The next module is an audit finding register with before/after evidence, correction, root cause, corrective action, PIC, due date, and verification of effectiveness. Shared company data and photographs will require authenticated roles, private storage and an appropriate retention policy. A future storage adapter can replace the browser implementation.
 
 > This tool is intended for internal audit planning and management review. Calculated audit windows and exclusions are indicative and subject to confirmation by the certification body. Declared shutdowns and blackout dates do not guarantee auditor unavailability or prevent audit rescheduling.
+
+## Staging hosting
+
+Development and review use the `staging` branch. Production continues to use the existing Pages workflow on `main`. Obtain the owner's explicit approval before any release to main. Configure a main branch ruleset requiring reviewed pull requests and restrict direct pushes if this must be enforced by GitHub.
+
+1. Create a public repository **itsrannn/AMS-staging**, initialized with a README on **main**. Dedicate it to generated assets. Its publishing branch is replaced with the compiled site on successful staging builds.
+2. In **AMS-staging → Settings → Pages**, choose **Deploy from a branch**, **main**, **/ (root)**.
+3. Create a fine-grained personal access token for **only AMS-staging**, granting **Contents: Read and write**. The destination needs no application source or workflow permissions.
+4. In **AMS → Settings → Environments → staging**, restrict deployment branches to **staging**. Add the environment secret **AMS_STAGING_PUBLISH_TOKEN** containing the token. Manage token expiry there.
+5. Open **AMS → Actions → Verify and publish AMS staging**. Re-run failed jobs after setup. Subsequent staging pushes publish automatically. Check the destination's Pages build and open https://itsrannn.github.io/AMS-staging/ to verify the staging header and application. An uploaded artifact alone does not confirm publication.
+
+Staging uses a separate build base and storage key, `ams.staging.una.v1`. Only backups explicitly imported in staging are migrated there. Production retains `ams.una.v1`. Staging sends noindex hints. Both repositories share a github.io origin; storage namespaces avoid accidental interference but are not a security boundary. The staging website is public. Use generic test data.
+
+## Due date methods
+
+Under **Configure audit**, choose the intended execution year and due date calculation method. New records default to certificate expiry minus 12 calendar months. Enter expiry to calculate the first window. Offsets of 24 or 0 months are also available. Surveillance uses the previous audit end plus 12 months. Manual uses the entered official date. Confirmation is a separate user decision. The current SGS preset subtracts 6 and 3 months from the computed due date. The historical scheduling preset continues to use the previous audit end. The execution year can differ from the due year. Review year and prior-audit warnings before using the results.
+
+Old backups open in surveillance mode and retain any previously entered official override until explicitly replaced. Date changes keep exception records available for review. Cycle analysis compares all available methods without changing the active plan.
+
+## Internal Audit (staging)
+
+Open **Internal Audit** in the staging sidebar. Create a local administrator vault, then select **Program audit → Muat simulasi 8 grup**. Choose **Monitoring** for live totals and **Dokumen & laporan** to preview, download, sign or finalize a program. The development vault is encrypted and intended for synthetic test records. See the [mapping, architecture, setup and release checklist](docs/internal-audit/implementation.md), [dashboard preview](docs/internal-audit/monitoring.png) and [generated synthetic report](docs/internal-audit/simulasi.pdf).
+
+## Documents on staging
+Build with vite build --mode staging. Open #/documents. Pick a local workspace alias (visible before unlock), or keep Default to read the existing admin vault. Internal Audit and Documents share the same encrypted browser vault per workspace. UNA planning remains independent. Lock before switching. Use synthetic records only. Export encrypted backups in Internal Audit settings. Spreadsheet export contains only registry metadata.
+
+Register records by number and title or import the first worksheet using Nomor dokumen and Nama dokumen. Use Peta hubungan to record source → target, then open either end. Paths show one shortest route per connected record, including lateral references. They do not assert hierarchy or require automatic revision. Confirm mapping separately from project completion. Start a new impact assessment after changing relationships. File attachments increase the size of every encrypted save.
+
+Smoke test with two empty workspaces. Register a form, WI and SOP, link WI → form and SOP → WI. Verify reverse navigation from form, open an assessment, reload and unlock, verify decisions, and check the other workspace remains empty. Check a finding linked to a registry record survives a number change.
+
+### Unified staging navigation and access
+Staging starts at Dashboard. The sidebar selects a browser-local synthetic workspace (default demo:Default) shared by Internal Audit and Documents. No passphrase is requested for demo workspaces. Demo backup encryption uses a public, built-in test key and provides no confidentiality. Never enter company records. Existing legacy encrypted workspaces remain intact and can be opened using their original passphrase through the workspace selector; protected backup restore remains available. Demo backup restore creates a new workspace from Workspace Settings. UNA remains in its existing separate planning storage. Production branch and routing are unchanged.

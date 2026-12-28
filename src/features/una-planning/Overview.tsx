@@ -15,6 +15,8 @@ import { Badge, Notice } from "../../components/Common";
 import { windowFor, days, kinds, calculate } from "./engine";
 import { eachMonthOfInterval, parseISO } from "date-fns";
 import { key } from "./model";
+import { DueComparison, Warnings } from "./DueDates";
+import { formula, methodLabel, statusLabel } from "./dueLabels";
 export function WindowHeader() {
   const { p, m, t, fmt, open, label } = useApp();
   return (
@@ -42,18 +44,14 @@ export function WindowHeader() {
         </div>
         <div className="due">
           <span>
-            {p.config.official
-              ? t("Official due date", "Jatuh tempo resmi")
-              : t("Estimated due date", "Estimasi jatuh tempo")}
+            {t("Audit due date", "Jatuh tempo audit")} ·{" "}
+            {statusLabel(p.config.confirmation, t)}
           </span>
           <strong>{fmt(m.w.due)}</strong>
           <small>
-            {p.config.official
-              ? t("Official date entered", "Tanggal resmi tercatat")
-              : t(
-                  "Assumption · previous audit + 12 months",
-                  "Asumsi · audit terakhir + 12 bulan",
-                )}
+            {methodLabel(p.config.method, t)} · {formula(p.config, t)} ·{" "}
+            {t("Intended audit year", "Tahun pelaksanaan audit")}{" "}
+            {p.config.intendedYear ?? Number(p.config.end.slice(0, 4)) + 1}
           </small>
         </div>
       </section>
@@ -74,14 +72,7 @@ export function WindowHeader() {
           {t("Configure audit", "Konfigurasi audit")}
         </button>
       </div>
-      {m.w.yearConflict && (
-        <Notice>
-          {t(
-            "This window extends outside the calendar year following the previous audit. Confirm the annual cycle and dates with SGS.",
-            "Jendela ini di luar tahun kalender setelah audit terakhir. Konfirmasikan siklus tahunan dan tanggal kepada SGS.",
-          )}
-        </Notice>
-      )}
+      <Warnings year={m.w.yearConflict} before={m.w.beforeAudit} />
       {p.config.counting === "calendar" && (
         <Notice>
           {t(
@@ -195,6 +186,7 @@ export function Insights() {
     proposed = calculate(p);
   return (
     <div className="analysis">
+      <DueComparison />
       <article className="panel">
         <header className="panel-head">
           <h2>

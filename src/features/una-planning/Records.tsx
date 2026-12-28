@@ -310,6 +310,14 @@ export function Records() {
           <div className="period" key={s.id}>
             <div>
               <strong>{s.name}</strong>
+              {(s.start < m.w.start || s.end > m.w.end) && (
+                <small className="warn">
+                  {t(
+                    "Review dates outside the active window",
+                    "Tinjau tanggal di luar jendela aktif",
+                  )}
+                </small>
+              )}
               <small>
                 {fmt(s.start)} – {fmt(s.end)} · {days(s.start, s.end)}{" "}
                 {t("days", "hari")}

@@ -1,0 +1,21 @@
+const prefix="ams-patrol-"+self.registration.scope+"-"
+const cacheName=prefix+VERSION
+const shell=new URL("./",self.registration.scope).href
+const files=new Set(ASSETS.map(path=>new URL(path,shell).href))
+self.addEventListener("install",event=>event.waitUntil((async()=>{
+ const cache=await caches.open(cacheName)
+ await cache.addAll([shell,...files].map(url=>new Request(url,{cache:"reload"})))
+})()))
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==cacheName)await caches.delete(key)
+ await self.clients.claim()
+})()))
+self.addEventListener("fetch",event=>{
+ const req=event.request
+ if(req.method!=="GET")return
+ if(req.mode==="navigate"&&new URL(req.url).pathname===new URL(shell).pathname){
+  event.respondWith(fetch(req).catch(async()=>await (await caches.open(cacheName)).match(shell)||Response.error()))
+ }else if(files.has(req.url)){
+  event.respondWith((async()=>await (await caches.open(cacheName)).match(req.url)||fetch(req))())
+ }
+})

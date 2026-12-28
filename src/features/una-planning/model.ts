@@ -17,8 +17,25 @@ export const auditTypes = [
   "Recertification",
   "Other",
 ] as const;
+export const methods = ["certificate", "surveillance", "manual"] as const;
+export const confirmations = ["estimated", "pending", "confirmed"] as const;
+const optionalDate = z.union([z.literal(""), date]).default("");
 const config = z
   .object({
+    method: z.enum(methods).default("surveillance"),
+    legacyOverride: z.boolean().default(false),
+    expiry: optionalDate,
+    since: optionalDate,
+    decision: optionalDate,
+    issue: optionalDate,
+    validFrom: optionalDate,
+    certificateNumber: str.default(""),
+    offset: z.union([z.literal(24), z.literal(12), z.literal(0)]).default(12),
+    intendedYear: z.number().int().min(1).max(9999).optional(),
+    confirmation: z.enum(confirmations).default("estimated"),
+    confirmationDate: optionalDate,
+    confirmationRef: str.default(""),
+    confirmationNotes: str.default(""),
     site: str,
     body: str,
     scheme: str,
@@ -32,7 +49,12 @@ const config = z
     counting: z.enum(["operating", "calendar"]),
     notes: str,
   })
-  .refine((c) => c.start <= c.end && (!c.official || c.official > c.end));
+  .refine(
+    (c) =>
+      c.start <= c.end &&
+      (c.method !== "manual" || !!c.official) &&
+      (c.method !== "certificate" || !!c.expiry || c.status === "draft"),
+  );
 const shift = z.object({
   on: z.boolean(),
   pattern: str,
@@ -100,6 +122,19 @@ export function fresh(end = key(new Date())): Plan {
     lang: "en",
     theme: "light",
     config: {
+      method: "certificate",
+      legacyOverride: false,
+      expiry: "",
+      since: "",
+      decision: "",
+      issue: "",
+      validFrom: "",
+      certificateNumber: "",
+      offset: 12,
+      confirmation: "estimated",
+      confirmationDate: "",
+      confirmationRef: "",
+      confirmationNotes: "",
       site: "",
       body: "SGS",
       scheme: "FSSC 22000",
@@ -140,6 +175,7 @@ export function demo(): Plan {
   p.demo = true;
   p.config = {
     ...p.config,
+    expiry: key(addMonths(parseISO(p.config.end), 24)),
     start: "2026-11-23",
     site: "Sample manufacturing site",
     cycle: "2026–2027",
