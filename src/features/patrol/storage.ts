@@ -1,3 +1,4 @@
+import {demoBook,demoScope,rackImage} from "./showcase"
 import {openDB} from "idb"
 import type {team} from "../internal-audit/CloudPanel"
 import type {Book} from "./model"
@@ -7,6 +8,23 @@ const db=openDB("ams-staging-patrol-v1",1,{upgrade(d){d.createObjectStore("entri
 const key=(n:number)=>"book-"+String(n).padStart(12,"0")
 export async function repository(scope:string,remote?:Remote){
  const d=await db
+ const demo=!remote&&scope===demoScope
+ if(demo){
+  const tx=d.transaction("entries","readwrite")
+  const marker=scope+":sample-v1"
+  if(!await tx.store.get(marker)){
+   const existing:Local|undefined=await tx.store.get(scope)
+   const sample=demoBook()
+   const book=existing?.book??{items:[],rounds:[],version:0}
+   const next:Local={
+    base:0,uploaded:[],token:crypto.randomUUID(),
+    book:{version:book.version+1,items:[...book.items,...sample.items],rounds:[...book.rounds,...sample.rounds]}
+   }
+   await tx.store.put(next,scope)
+   await tx.store.put(true,marker)
+  }
+  await tx.done
+ }
  const read=async():Promise<Local>=>await d.get("entries",scope)??{book:{version:0,rounds:[],items:[]},base:0,token:"",uploaded:[]}
  async function replace(old:Local,next:Local){
   const tx=d.transaction("entries","readwrite")
@@ -18,6 +36,7 @@ export async function repository(scope:string,remote?:Remote){
  }
  const photoKey=(id:string)=>scope+":"+id
  async function photo(id:string):Promise<string>{
+  if(demo&&(id==="sample-rack-before"||id==="sample-rack-after"))return rackImage(id.endsWith("-after"))
   const data=await d.get("entries",photoKey(id))??(await remote?.get(id))?.jpeg
   if(typeof data!=="string"||!data.startsWith("data:image/jpeg;base64,"))throw Error("IMAGE")
   return data

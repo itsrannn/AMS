@@ -1,3 +1,4 @@
+import {currentSpace} from "../internal-audit/vault"
 import {useState} from "react"
 import {useApp} from "../../app/context"
 import {commit,cloudLogout,useAuditStore} from "../internal-audit/session"
@@ -12,6 +13,21 @@ export default function Tracker(){
  const [busy,wait]=useState(false),[message,tell]=useState(""),[q,search]=useState("")
  const labels=[t("Document number","Nomor dokumen"),t("Revision","Revisi"),t("Submission date","Tanggal pengajuan"),"Status"]
  const allowed=!!cloudLogout&&!!team&&team.role!=="viewer"
+ if(!cloudLogout&&currentSpace()==="demo:Demo Factory"){
+  const samples=[
+   ["FR-ENG-100","03",t("Pending upload","Menunggu unggah"),t("Add inspection time","Tambahkan jam pemeriksaan")],
+   ["WI-PRO-041","02",t("In review","Dalam tinjauan"),t("Verify tool count at shift change","Verifikasi jumlah alat saat pergantian sif")],
+   ["WI-QAS-031","02",t("Uploaded","Sudah diunggah"),t("Update seam inspection steps","Pembaruan langkah pemeriksaan sambungan")],
+   ["FR-PRO-120","00",t("Uploaded","Sudah diunggah"),t("First article approval","Persetujuan produk pertama")]
+  ]
+  const matches=samples.filter(r=>r.join(" ").toLowerCase().includes(q.trim().toLowerCase()))
+  return <div className="pt"><div className="pt-card">
+   <h2>{t("Sample requests · Read only","Contoh pengajuan · Hanya baca")}</h2>
+   <label>{t("Search requests","Cari pengajuan")}<input type="search" value={q} onChange={e=>search(e.target.value)}/></label>
+   {matches.map(([number,rev,status,reason])=><div key={number} className="pt-line"><span><strong>{number} · Rev. {rev}</strong><small>{reason}</small></span><span>{status}</span></div>)}
+   {!matches.length&&<p>{t("No matches","Tidak ada hasil")}</p>}
+  </div></div>
+ }
  if(!s||!allowed)return <div className="panel panel-pad">{t("Sign in as an admin or owner to use your live registry. Demo data is excluded.","Masuk sebagai admin atau owner untuk menggunakan master dokumen aktif. Data demo tidak digunakan.")} <a href="#/login">{t("Sign in","Masuk")}</a></div>
  function setup(data:string[][],h:number){
   load(data);row(h);map(patterns.map(re=>data[h].findIndex(v=>re.test(v))))

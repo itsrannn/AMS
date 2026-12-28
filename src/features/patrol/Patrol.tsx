@@ -153,7 +153,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <b>{statuses[f.status]}</b><ChevronRight size={16}/></button></div>)}
  {!visible.length&&<p>{t("No findings here.","Belum ada temuan di sini.")}</p>}</div>
  return <div className="pt" data-view={draft?"edit":tab}>
- <div className="pt-line pt-tools"><small role="status">{busy?t("Processing…","Memproses…"):!snapshot?"…":!repo.cloud?t("Demo · This browser only","Demo · Hanya di browser ini"):book.version>snapshot.base?t("Saved on device · Sync pending","Tersimpan di perangkat · Menunggu sinkronisasi"):error?t("Device copy","Salinan perangkat"):t("Synced","Tersinkron")}</small>
+ <div className="pt-line pt-tools"><small role="status">{busy?t("Processing…","Memproses…"):!snapshot?"…":!repo.cloud?currentSpace()==="demo:Demo Factory"?t("Sample patrols · Changes stay in this browser","Contoh patroli · Perubahan hanya di browser ini"):t("Demo · This browser only","Demo · Hanya di browser ini"):book.version>snapshot.base?t("Saved on device · Sync pending","Tersimpan di perangkat · Menunggu sinkronisasi"):error?t("Device copy","Salinan perangkat"):t("Synced","Tersinkron")}</small>
  {(repo.cloud||error)&&<button disabled={busy} onClick={()=>attempt(x=>x+1)}><RefreshCw size={15}/>{t("Refresh","Muat ulang")}</button>}</div>
  {error&&<p role="alert" className="pt-alert">{warning}</p>}
  <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void attach(Array.from(e.target.files??[]),"before");e.target.value=""}}/>
