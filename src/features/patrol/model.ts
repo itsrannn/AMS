@@ -3,7 +3,7 @@ export type Finding={
  id:string,round:string,at:string,dept:string,area:string,description:string,
  category:string,risk:string,pic:string,due:string,before:string[],after:string[],
  status:"draft"|"open"|"closed",action:string,closed?:string,repeat?:string,
- cause?:string,why?:string[],effect?:string
+ bones?:string[],cause?:string,why?:string[],effect?:string
 }
 export type Book={rounds:Round[],items:Finding[],version:number}
 export function day(date=new Date()){

@@ -77,6 +77,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const labels=[t("Patrol","Patroli"),t("Follow-up","Tindak lanjut"),t("History","Riwayat"),t("Analysis","Analisis")]
  const statuses={draft:t("Draft","Draf"),open:t("Open","Terbuka"),closed:t("Closed","Selesai")}
  const categories:Record<string,string>={GMP:"GMP","5R":"5R",HSE:t("Safety","K3"),DOC:t("Documents","Dokumen"),HY:t("Hygiene","Higiene"),MT:t("Maintenance","Perawatan"),OTHER:t("Other","Lainnya")}
+ const bones=[t("People","Manusia"),t("Machine","Mesin"),"Material",t("Method","Metode"),t("Measurement","Pengukuran"),t("Environment","Lingkungan")]
  const risks:Record<string,string>={low:t("Low","Rendah"),medium:t("Medium","Sedang"),high:t("High","Tinggi")}
  const date=(s:string)=>new Date(s).toLocaleString(p.lang==="id"?"id-ID":"en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})
  const book=snapshot?.book??{rounds:[],items:[],version:0}
@@ -133,6 +134,15 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const period=book.items.filter(f=>f.status!=="draft"&&within(day(new Date(f.at))))
  const audits=store.rows.filter(r=>r.kind==="finding"&&(!(from||to)||within(r.v.start)))
  const group=pareto(audit?audits.map(r=>locations.find(l=>l.id===r.v.department)?.v.abbr||r.v.department||"—"):period.map(f=>categories[f.category]))
+ const areas=pareto(period.map(f=>f.dept))
+ const counts=new Map<string,Map<string,number>>()
+ for(const f of period){
+  const row=counts.get(f.dept)??new Map<string,number>()
+  row.set(f.category,(row.get(f.category)??0)+1)
+  counts.set(f.dept,row)
+ }
+ const cols=Object.keys(categories).filter(c=>period.some(f=>f.category===c))
+ const peak=Math.max(1,...Array.from(counts.values()).flatMap(row=>Array.from(row.values())))
  const count=audit?audits.length:period.length
  const list=<div className="pt-list">{visible.map(f=><div className="pt-row" key={f.id}>
  {f.before[0]&&<Photo id={f.before[0]} repo={repo}/>}
@@ -161,7 +171,11 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <label>PIC<input value={draft.pic} onChange={e=>update({pic:e.target.value})}/></label>
  <label>{t("Follow-up date","Tanggal tindak lanjut")}<input type="date" value={draft.due} onChange={e=>update({due:e.target.value})}/></label></div>
  {similar.length>0&&<label>{t("Same issue as an earlier finding?","Masalah yang sama dengan temuan sebelumnya?")}<select value={draft.repeat||""} onChange={e=>update({repeat:e.target.value})}><option value="">{t("Not confirmed","Belum dikonfirmasi")}</option>{similar.map(f=><option value={f.id} key={f.id}>{date(f.at)} · {f.description}</option>)}</select></label>}
+ {active&&active.id===draft.round&&draft.status!=="draft"&&book.items.includes(draft)&&<button type="button" disabled={busy} onClick={()=>edit({...fresh(active),description:draft.description,category:draft.category,risk:draft.risk,pic:draft.pic})}>{t("Use as new finding","Gunakan sebagai temuan baru")}</button>}
  <label>{t("Correction & verification","Koreksi & verifikasi")}<textarea rows={2} value={draft.action} onChange={e=>update({action:e.target.value})}/></label>
+ <details><summary>Fishbone · 6M</summary>
+ <div className="pt-bones">{bones.map((label,i)=><label key={i}>{label}<textarea rows={2} value={draft.bones?.[i]||""} onChange={e=>{const values=[...draft.bones??[]];values[i]=e.target.value;update({bones:values})}}/></label>)}</div>
+ </details>
  <details><summary>{t("Root cause & effectiveness","Akar masalah & efektivitas")} · 5 Why</summary>
  {[0,1,2,3,4].map(i=><label key={i}>{t("Why","Mengapa")} {i+1}<input value={draft.why?.[i]||""} onChange={e=>{const why=[...draft.why??[]];why[i]=e.target.value;update({why})}}/></label>)}
  <label>{t("Verified cause","Penyebab terverifikasi")}<textarea value={draft.cause||""} onChange={e=>update({cause:e.target.value})}/></label>
@@ -201,7 +215,11 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <h2>Pareto · {audit?t("Department","Departemen"):t("Category","Kategori")}</h2>
  <small>{t("Findings and cumulative percentage","Jumlah temuan dan persentase kumulatif")}</small>
  {group.map(g=><div key={g.label}><div className="pt-line"><strong>{g.label}</strong><span>{g.count} · {g.percent}%</span></div><div className="pt-bar"><div style={{width:g.count/count*100+"%"}}/></div></div>)}
- {!audit&&pareto(period.map(f=>f.dept)).map(g=><details key={g.label}><summary>{g.label} · {g.count}</summary>{pareto(period.filter(f=>f.dept===g.label).map(f=>categories[f.category])).map(c=><p key={c.label}>{c.label} · {c.count}</p>)}</details>)}
+ {!audit&&areas.length>0&&<><h2>{t("Findings by department","Sebaran temuan per departemen")}</h2>
+ <div className="pt-heat" tabIndex={0}><table><thead><tr><th>{t("Department","Departemen")}</th>{cols.map(c=><th key={c}>{categories[c]}</th>)}<th>Total</th></tr></thead>
+ <tbody>{areas.map(g=><tr key={g.label}><th>{g.label}</th>{cols.map(c=>{
+ const n=counts.get(g.label)?.get(c)??0
+ return <td key={c} style={{backgroundColor:"color-mix(in srgb,var(--accent) "+Math.round(32*n/peak)+"%, var(--paper))"}}>{n}</td>})}<td>{g.count}</td></tr>)}</tbody></table></div></>}
  </div>}
  </>}</div>
 }

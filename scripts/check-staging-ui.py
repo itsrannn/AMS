@@ -83,7 +83,7 @@ try:
   click("Finish patrol")
   patrol.context.set_offline(False)
   click("Analysis")
-  expect(pt.get_by_text("GMP",exact=True)).to_be_visible()
+  expect(pt.get_by_text("GMP",exact=True).first).to_be_visible()
   patrol.get_by_role("button",name="Toggle theme").click()
   patrol.get_by_role("button",name="Switch to Bahasa Indonesia").click()
   expect(pt.get_by_text("Analisis",exact=True)).to_be_visible()

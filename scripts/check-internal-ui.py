@@ -177,10 +177,22 @@ try:
         # Exercise cloud isolation without credentials or network writes.
         role = "owner"
         remote = []
+        objects = {}
         def mock_cloud(route):
             req = route.request
             if "/token?" in req.url:
                 return route.fulfill(json={"access_token":"mock","refresh_token":"test","expires_in":3600,"user":{"id":"mock"}})
+            if "/auth/v1/user" in req.url:
+                return route.fulfill(json={"id":"mock"})
+            if "/storage/v1/object/list/ams-staging" in req.url:
+                assert req.post_data_json["prefix"]=="mock/"
+                return route.fulfill(json=[{"name":k} for k in sorted(objects,reverse=True) if k.startswith("patrol-v1-book-")][:1])
+            if "/storage/v1/object/ams-staging/mock/" in req.url:
+                key=req.url.split("/")[-1]
+                if req.method=="POST":
+                    assert key not in objects
+                    objects[key]=req.post_data_json
+                return route.fulfill(json=objects[key])
             if "/ams_access" in req.url:
                 return route.fulfill(json=[{"role":role}])
             if "/ams_viewer" in req.url:
@@ -208,6 +220,24 @@ try:
         dm.get_by_role("button",name="Save",exact=True).click()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
         assert remote[0]["revision"]==2
+        page.goto("http://localhost:4192/AMS-staging/#/documents/changes")
+        expect(page.locator(".pt input[type=file]")).to_be_visible()
+        page.goto("http://localhost:4192/AMS-staging/#/patrol")
+        patrol=page.locator(".pt")
+        expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
+        patrol.locator('[list="pt-dept"]').fill("QA")
+        patrol.locator('[list="pt-area"]').fill("Synthetic area")
+        patrol.get_by_role("button",name="Start patrol").click()
+        expect(patrol.get_by_role("button",name="Finish patrol")).to_be_enabled()
+        expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
+        assert len(objects)==1
+        patrol.locator('input[capture]').set_input_files({"name":"evidence.png","mimeType":"image/png","buffer":page.screenshot()})
+        expect(patrol.locator(".pt-thumb")).to_have_count(1)
+        patrol.get_by_role("button",name="Save draft",exact=True).click()
+        expect(patrol.locator(".pt-edit")).to_have_count(1)
+        expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
+        assert len(objects)==3 and remote[0]["revision"]==2
+        page.goto("http://localhost:4192/AMS-staging/#/documents")
         page.reload()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
         page.get_by_role("button",name="Sign out",exact=True).click()
@@ -221,6 +251,7 @@ try:
         page.locator('input[name=email]').fill("viewer@example.invalid")
         page.locator('input[name=password]').fill("simulation")
         page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(page.locator(".pt")).to_have_count(0)
         viewer=page.get_by_role("dialog")
         viewer.get_by_role("button",name="WI-SAMPLE-001 · Demo").click()
         expect(viewer.locator('[data-node="WI-SAMPLE-001"]')).to_be_visible()
@@ -248,4 +279,3 @@ try:
         print("PASS: private workspace, synthetic program, monitoring, PDF final, snapshot, reopen, mobile and unlock.")
 finally:
     server.terminate()
-
