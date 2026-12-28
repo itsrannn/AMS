@@ -401,7 +401,7 @@ export function App() {
                     ? t("Workspace", "Ruang kerja")
                     : t("Audit workspace", "Ruang kerja audit")}
                 </div>
-                <h1>{title}</h1>{staging&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>
+                <h1>{title}</h1>{staging&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>}
                 <p>
                   {page === "patrol" ? t("Test data only · Personal records","Data uji saja · Catatan pribadi") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
