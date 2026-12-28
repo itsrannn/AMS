@@ -1,4 +1,5 @@
-const cacheName="ams-patrol-"+VERSION
+const prefix="ams-patrol-"+self.registration.scope+"-"
+const cacheName=prefix+VERSION
 const shell=new URL("./",self.registration.scope).href
 const files=new Set(ASSETS.map(path=>new URL(path,shell).href))
 self.addEventListener("install",event=>event.waitUntil((async()=>{
@@ -6,7 +7,7 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
  await cache.addAll([shell,...files].map(url=>new Request(url,{cache:"reload"})))
 })()))
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith("ams-patrol-")&&key!==cacheName)await caches.delete(key)
+ for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==cacheName)await caches.delete(key)
  await self.clients.claim()
 })()))
 self.addEventListener("fetch",event=>{

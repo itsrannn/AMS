@@ -8,7 +8,8 @@ import { blank, type Store as LiveStore } from "./model";
 import type { readEnvelope } from "./vault";
 type Store = NonNullable<Awaited<ReturnType<typeof readEnvelope>>>;
 type Head = { name: string; snapshot: string; revision: number };
-export const authKey = "ams.staging.team.v1";
+export const authKey = import.meta.env.MODE==="staging"?"ams.staging.team.v1":"ams.production.team.v1";
+export const planKey = import.meta.env.MODE==="staging"?"ams.team.plan":"ams.production.team.plan";
 export const day = () => Math.floor((Date.now() + 7 * 3600000) / 86400000);
 type Ticket = {
   access_token: string;
@@ -20,7 +21,7 @@ type Ticket = {
 };
 export function resetTeam(login = true) {
   sessionStorage.removeItem(authKey);
-  sessionStorage.removeItem("ams.team.plan");
+  sessionStorage.removeItem(planKey);
   history.replaceState(null, "", login ? "#/login" : "#/dashboard");
   location.reload();
 }
@@ -227,7 +228,7 @@ export async function connectCloud(
     logout: async () => {
       ended = true;
       sessionStorage.removeItem(authKey);
-      sessionStorage.removeItem("ams.team.plan");
+      sessionStorage.removeItem(planKey);
       await fetch(url + "/auth/v1/logout?scope=local", {
         method: "POST",
         keepalive: true,

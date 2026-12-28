@@ -4,7 +4,7 @@ import type {team} from "../internal-audit/CloudPanel"
 import type {Book} from "./model"
 type Remote=Awaited<ReturnType<NonNullable<typeof team>["patrolAccess"]>>
 type Local={book:Book,base:number,token:string,uploaded:string[]}
-const db=openDB("ams-staging-patrol-v1",1,{upgrade(d){d.createObjectStore("entries")}})
+const db=openDB(import.meta.env.MODE==="staging"?"ams-staging-patrol-v1":"ams-production-patrol-v1",1,{upgrade(d){d.createObjectStore("entries")}})
 const key=(n:number)=>"book-"+String(n).padStart(12,"0")
 export async function repository(scope:string,remote?:Remote){
  const d=await db

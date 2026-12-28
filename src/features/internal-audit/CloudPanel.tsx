@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useApp } from "../../app/context";
-import { connectCloud, authKey, day, resetTeam } from "./cloud";
+import { connectCloud, authKey, planKey, day, resetTeam } from "./cloud";
 import { Sharing, Viewer } from "./Sharing";
 import { commit, enterCloud, isSaving, useAuditStore } from "./session";
 import { guestPassphrase, snapshot, unlock } from "./vault";
@@ -35,7 +35,7 @@ export default function TeamGate({ children }: { children: ReactNode }) {
       .catch(() => {
         if (alive) {
           sessionStorage.removeItem(authKey);
-          sessionStorage.removeItem("ams.team.plan");
+          sessionStorage.removeItem(planKey);
           fail(true);
           wait(false);
         }

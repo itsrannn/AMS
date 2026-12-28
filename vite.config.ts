@@ -8,18 +8,18 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwind(),
-    ...(mode === "staging"
+    ...(mode !== "test"
       ? [
           {
             name: "staging-index-policy",
             transformIndexHtml() {
               return [
-                {tag:"link",attrs:{rel:"manifest",href:"/AMS-staging/patrol.webmanifest"},injectTo:"head" as const},
-                {
+                {tag:"link",attrs:{rel:"manifest",href:mode==="staging"?"/AMS-staging/patrol.webmanifest":"/AMS/patrol.webmanifest"},injectTo:"head" as const},
+                ...(mode==="staging"?[{
                   tag: "meta",
                   attrs: { name: "robots", content: "noindex, nofollow" },
                   injectTo: "head" as const,
-                },
+                }]:[]),
               ];
             },
             generateBundle(_,bundle) {
@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => ({
                 .replace("VERSION",JSON.stringify(files.find(x=>x.startsWith("assets/index-")&&x.endsWith(".js"))?.split("/").pop()??"v1"))
                 .replace("ASSETS",JSON.stringify(files.concat("patrol.svg","patrol.webmanifest")))});
 
-              this.emitFile({
+              if(mode==="staging")this.emitFile({
                 type: "asset",
                 fileName: "robots.txt",
                 source: "User-agent: *\nDisallow: /\n",

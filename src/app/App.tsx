@@ -62,24 +62,31 @@ import { Settings } from "./Settings";
 import { Modal, Disclaimer, Badge, Notice } from "../components/Common";
 const WorkspacePicker = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspacePicker})));
 const WorkspaceOverview = lazy(() => import("./StagingWorkspace").then(m=>({default:m.WorkspaceOverview})));
+const studioEnabled=import.meta.env.MODE!=="legacy";
 const staging=import.meta.env.MODE==="staging";
 const Tracker = lazy(()=>import("../features/documents/Tracker"));
 const Patrol = lazy(()=>import("../features/patrol/Patrol"));
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
-const privateMode=staging&&!!sessionStorage.getItem("ams.staging.team.v1")
+const privateMode=!!sessionStorage.getItem(staging?"ams.staging.team.v1":"ams.production.team.v1")
+const planKey=staging?"ams.team.plan":"ams.production.team.plan"
+const compactKey=staging?"ams.staging.compact":"ams.production.compact"
 const storage = () => localAdapter(privateMode?{
- getItem:()=>sessionStorage.getItem("ams.team.plan"),
- setItem:(_:string,value:string)=>sessionStorage.setItem("ams.team.plan",value),
- removeItem:()=>sessionStorage.removeItem("ams.team.plan")
-}:window.localStorage);
+ getItem:()=>sessionStorage.getItem(planKey),
+ setItem:(_:string,value:string)=>sessionStorage.setItem(planKey,value),
+ removeItem:()=>sessionStorage.removeItem(planKey)
+}:staging?window.localStorage:{
+ getItem:()=>localStorage.getItem("ams.production.demo.una.v1"),
+ setItem:(_:string,value:string)=>localStorage.setItem("ams.production.demo.una.v1",value),
+ removeItem:()=>localStorage.removeItem("ams.production.demo.una.v1")
+});
 function route(): Page {
   const path = location.hash.slice(1).replace(/^\//, "");
-  if (staging && (path === "patrol"||path==="patrol/follow-up")) return "patrol";
-  if ((path === "documents" || path.startsWith("documents/")) && staging) return "documents";
-  if ((path === "internal" || path.startsWith("internal/")) && import.meta.env.MODE === "staging")
+  if (studioEnabled && (path === "patrol"||path==="patrol/follow-up")) return "patrol";
+  if ((path === "documents" || path.startsWith("documents/")) && studioEnabled) return "documents";
+  if ((path === "internal" || path.startsWith("internal/")))
     return "internal";
-  return path === "dashboard" || path === "settings" ? path : !path && staging ? "dashboard" : "planning";
+  return path === "dashboard" || path === "settings" ? path : !path && studioEnabled ? "dashboard" : "planning";
 }
 function initial() {
   try {
@@ -94,7 +101,7 @@ export function App() {
     [page, setPage] = useState<Page>(route),
     [scenario, setScenario] = useState<Scenario>("proposed");
   const [dialog, open] = useState<Dialog>(null),
-    [collapsed, collapse] = useState(()=>staging&&localStorage.getItem("ams.staging.compact")==="1"),
+    [collapsed, collapse] = useState(()=>studioEnabled&&localStorage.getItem(compactKey)==="1"),
     [drawer, setDrawer] = useState(false),
     [present, setPresent] = useState(false);
   const [tab, setTab] = useState<"calendar" | "analysis" | "submission">(
@@ -102,9 +109,9 @@ export function App() {
     ),
     [message, notify] = useState(""),
     [storageError, setStorageError] = useState(loaded.error);
-  const [activePath,setActivePath]=useState(()=>location.hash.slice(2).split("?")[0]|| (staging?"dashboard":"planning"));
+  const [activePath,setActivePath]=useState(()=>location.hash.slice(2).split("?")[0]|| (studioEnabled?"dashboard":"planning"));
   const [auditMenu,setAuditMenu]=useState(()=>location.hash.startsWith("#/internal")),[masterMenu,setMasterMenu]=useState(()=>/^#\/internal\/(plant|department|person|standard|document)$/.test(location.hash));
-  useEffect(()=>{if(staging)localStorage.setItem("ams.staging.compact",collapsed?"1":"0")},[collapsed])
+  useEffect(()=>{if(studioEnabled)localStorage.setItem(compactKey,collapsed?"1":"0")},[collapsed])
   const [saved, setSaved] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const m = useMemo(() => calculate(p, scenario), [p, scenario]);
@@ -173,7 +180,7 @@ export function App() {
   }
   useEffect(() => {
     const fn = () => {
-      if(staging&&location.hash==="#/login"){location.reload();return}
+      if(studioEnabled&&location.hash==="#/login"){location.reload();return}
       setPage(route());window.scrollTo(0,0);
       const path=location.hash.slice(2).split("?")[0]||"dashboard";setActivePath(path);
       if(path==="internal"||/^internal\/(program|group|finding|monitor|reports|archives)$/.test(path))setAuditMenu(true);
@@ -202,7 +209,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = activePath==="documents/changes" && staging ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+  const title = activePath==="documents/changes" && studioEnabled ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -240,7 +247,7 @@ export function App() {
   const shell=(<>
       <div
         className={
-          (staging?"shell studio ":"shell ") +
+          (studioEnabled?"shell studio ":"shell ") +
           (collapsed ? "collapsed " : "") +
           (drawer ? "drawer " : "") +
           (present ? "presentation" : "")
@@ -263,10 +270,10 @@ export function App() {
             </div>
             <div>
               <strong>AMS</strong>
-              <small>{staging?t("Audit workspace","Ruang kerja audit"):"Integrated Management System"}</small>
+              <small>{studioEnabled?t("Audit workspace","Ruang kerja audit"):"Integrated Management System"}</small>
             </div>
           </div>
-          {staging ? <>
+          {studioEnabled ? <>
           <div className="ams-nav-scroll">
             {nav("dashboard", LayoutDashboard, t("Dashboard", "Dasbor"))}
             {nav("patrol",Camera,t("Daily Patrol","Patroli harian"))}
@@ -348,7 +355,7 @@ export function App() {
         </aside>
         <main>
           <header className="topbar">
-            {staging&&<div className="studio-path"><BookOpen size={17}/>{section}</div>}
+            {studioEnabled&&<div className="studio-path"><BookOpen size={17}/>{section}</div>}
             {import.meta.env.MODE === "staging" && (
               <strong className="stage-mark">STAGING</strong>
             )}
@@ -361,13 +368,13 @@ export function App() {
               >
                 <Menu />
               </button>
-              {!staging&&<><Factory size={16} />
+              {!studioEnabled&&<><Factory size={16} />
               {t("Workspace", "Ruang kerja")}
               <ChevronRight size={13} />
               <strong>{title}</strong></>}
             </div>
             <div className="top-actions">
-              {staging&&!privateMode&&<a href="#/login" className="studio-login">{t("Sign in","Masuk")}</a>}
+              {studioEnabled&&!privateMode&&<a href="#/login" className="studio-login">{t("Sign in","Masuk")}</a>}
               <button
                 className="lang"
                 aria-label={t(
@@ -401,9 +408,9 @@ export function App() {
                     ? t("Workspace", "Ruang kerja")
                     : t("Audit workspace", "Ruang kerja audit")}
                 </div>
-                <h1>{title}</h1>{staging&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>}
+                <h1>{title}</h1>{studioEnabled&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>}
                 <p>
-                  {page === "patrol" ? t("Test data only · Personal records","Data uji saja · Catatan pribadi") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
+                  {page === "patrol" ? privateMode?t("Personal records","Catatan pribadi"):t("Demo · Test data only","Demo · Data uji saja") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
                         "Programs, findings and audit reports.",
                         "Program, temuan, dan laporan audit.",
@@ -424,8 +431,8 @@ export function App() {
                           )}
                 </p>
               </div>
-              {page==="dashboard"&&staging&&<a className="studio-new" href="#/patrol"><Camera size={18}/>{t("Daily patrol","Patroli harian")}</a>}
-              {!(staging&&page==="dashboard")&&page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
+              {page==="dashboard"&&studioEnabled&&<a className="studio-new" href="#/patrol"><Camera size={18}/>{t("Daily patrol","Patroli harian")}</a>}
+              {!(studioEnabled&&page==="dashboard")&&page !== "patrol" && page !== "documents" && page !== "internal" && page !== "settings" && (
                 <div className="inline edit">
                   <button onClick={() => window.print()}>
                     <Printer size={15} />
@@ -453,8 +460,8 @@ export function App() {
                 )}
               </Notice>
             )}
-            {staging && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
-            {staging&&page==="dashboard" ? null : activePath==="documents/changes" && staging ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && staging ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
+            {studioEnabled && page==="dashboard" && <Suspense fallback={null}><WorkspaceOverview/></Suspense>}
+            {studioEnabled&&page==="dashboard" ? null : activePath==="documents/changes" && studioEnabled ? <Suspense fallback={<p>…</p>}><Tracker/></Suspense> : page === "patrol" && studioEnabled ? <Suspense fallback={<p>…</p>}><Patrol/></Suspense> : page === "internal" || page === "documents" ? (
               <Suspense fallback={<p>Loading…</p>}>
                 <Internal documents={page === "documents"} />
               </Suspense>
@@ -598,7 +605,7 @@ export function App() {
             </footer>
           </div>
         </main>
-        {staging&&!present&&!drawer&&<nav className="studio-dock" aria-label={t("Quick navigation","Navigasi cepat")}>
+        {studioEnabled&&!present&&!drawer&&<nav className="studio-dock" aria-label={t("Quick navigation","Navigasi cepat")}>
           {([["dashboard",LayoutDashboard,t("Home","Beranda")],["internal",ClipboardList,"Audit"],["patrol",Camera,t("Patrol","Patroli")],["documents",Files,t("Docs","Dokumen")]] as const).map(([id,Icon,label])=><a key={id} aria-current={page===id?"page":undefined} href={"#/"+id} onClick={()=>window.scrollTo(0,0)}><Icon size={20}/>{label}</a>)}
           <button onClick={()=>setDrawer(true)}><Menu size={20}/>Menu</button>
         </nav>}
@@ -663,7 +670,7 @@ export function App() {
         go,
       }}
     >
-{staging&&(privateMode||activePath==="login")?<Suspense fallback={null}><TeamGate>{shell}</TeamGate></Suspense>:shell}
+{studioEnabled&&(privateMode||activePath==="login")?<Suspense fallback={null}><TeamGate>{shell}</TeamGate></Suspense>:shell}
     </Context.Provider>
   );
 }

@@ -16,19 +16,20 @@ export function base64(bytes: Uint8Array) {
 export const bytes = (s: string) =>
   Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const db = () =>
-  openDB("ams-staging-internal-v1", 1, {
+  openDB(import.meta.env.MODE==="staging"?"ams-staging-internal-v1":"ams-production-internal-v1", 1, {
     upgrade(d) {
       d.createObjectStore("vault");
     },
   });
-let active = import.meta.env.MODE === "staging" ? sessionStorage.getItem("ams.staging.workspace") || "demo:Demo Factory" : "admin";
+const workspaceKey=import.meta.env.MODE==="staging"?"ams.staging.workspace":"ams.production.workspace"
+let active = sessionStorage.getItem(workspaceKey) || "demo:Demo Factory";
 export const guestSpace = () => active.startsWith("demo:");
 // Public demo key: convenience only, not protection for company data.
 export const guestPassphrase = "ams-public-staging-demo-only";
 export const spaceLabel = (id:string) => id === "admin" ? "Legacy Default" : id.slice(id.indexOf(":")+1);
 export const currentSpace = () => active;
 export const spaces = async () => (await (await db()).getAllKeys("vault")).map(String);
-export function chooseSpace(id:string){active=id; if(import.meta.env.MODE==="staging") sessionStorage.setItem("ams.staging.workspace",id)}
+export function chooseSpace(id:string){active=id; sessionStorage.setItem(workspaceKey,id)}
 export const readEnvelope = async () =>
   (await (await db()).get("vault", active)) as Envelope | undefined;
 async function derive(pass: string, salt: string) {
@@ -67,7 +68,7 @@ export async function unlock(pass: string, backup?: Envelope,preview=false) {
           ),
         ),
       )
-    : import.meta.env.MODE === "staging" && keyId==="demo:Demo Factory" && !preview
+    : keyId==="demo:Demo Factory" && !preview
       ? await (await import("./showcase")).showcase()
       : blank();
   if (

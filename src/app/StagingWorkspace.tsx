@@ -27,7 +27,7 @@ export function WorkspacePicker(){
   }
   void prepare();return()=>{live=false}
  },[s]);
- if(cloudLogout)return <div className="workspace-picker"><strong>AMS · {team?.role}</strong><small>{t("Test data only · UNA local","Simulasi saja · UNA lokal")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{resetTeam(false)}}}>{t("Sign out","Keluar")}</button></div>
+ if(cloudLogout)return <div className="workspace-picker"><strong>AMS · {team?.role}</strong><small>{t("Live data · UNA per session","Data aktif · UNA per sesi")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{resetTeam(false)}}}>{t("Sign out","Keluar")}</button></div>
  function change(value:string){
   if(isSaving()){setError(t("Save in progress. Try again.","Sedang menyimpan. Coba lagi."));return}
   if(value==="new"||value==="legacy"){
