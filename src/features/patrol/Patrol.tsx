@@ -1,3 +1,4 @@
+import {DepartmentPicker} from "./DepartmentPicker"
 import {Dictation} from "./Dictation"
 import {useEffect,useRef,useState,type FormEvent} from "react"
 import {Camera,Plus,ChevronRight,RefreshCw,ImagePlus,Printer} from "lucide-react"
@@ -156,7 +157,6 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {(repo.cloud||error)&&<button disabled={busy} onClick={()=>attempt(x=>x+1)}><RefreshCw size={15}/>{t("Refresh","Muat ulang")}</button>}</div>
  {error&&<p role="alert" className="pt-alert">{warning}</p>}
  <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void attach(Array.from(e.target.files??[]),"before");e.target.value=""}}/>
- <datalist id="pt-dept">{locations.map(l=><option key={l.id} value={l.v.abbr||l.v.name}>{l.v.name}</option>)}</datalist>
  <datalist id="pt-area">{Array.from(new Set(book.rounds.map(r=>r.area))).map(x=><option key={x}>{x}</option>)}</datalist>
  {draft?<form className="pt-card" onSubmit={submit}>
  <div className="pt-line"><h2>{draft.dept} · {draft.area}</h2><button type="button" disabled={busy} onClick={()=>ask(true)}>{t("Cancel","Batal")}</button></div>
@@ -196,7 +196,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <div className="pt-line"><button className="pt-primary" disabled={busy} onClick={()=>camera.current?.click()}><Camera size={20}/>{t("Capture finding","Foto temuan")}</button><button disabled={busy} onClick={()=>edit(fresh(active))}><Plus size={17}/>{t("Manual","Manual")}</button></div></>:
  <form onSubmit={e=>{e.preventDefault();void save({id:crypto.randomUUID(),start:new Date().toISOString(),dept:dept.trim(),area:area.trim()})}}>
  {book.rounds.length>0&&<div className="pt-line"><small>{t("Use recent location","Pakai lokasi terakhir")}</small><button type="button" onClick={()=>{D(book.rounds[0].dept);A(book.rounds[0].area)}}>{book.rounds[0].dept} · {book.rounds[0].area}</button></div>}
- <div className="pt-grid"><label>{t("Department","Departemen")}<input list="pt-dept" required value={dept} placeholder={t("Code or name","Kode atau nama")} onChange={e=>D(e.target.value)}/></label>
+<div className="pt-grid"><DepartmentPicker rows={locations} value={dept} select={D}/>
  <label>{t("Area / machine","Area / mesin")}<input list="pt-area" required value={area} onChange={e=>A(e.target.value)}/></label></div>
  <button className="pt-primary" disabled={!snapshot||busy||!dept.trim()||!area.trim()}><Plus size={18}/>{t("Start patrol","Mulai patroli")}</button></form>}
  </div>

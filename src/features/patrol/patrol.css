@@ -66,3 +66,13 @@
 .pt-bones label{position:relative}
 .pt-bones label:after{content:"";position:absolute;top:50%;width:8px;border-top:2px solid var(--line);right:-8px}
 .pt-bones label:nth-child(even):after{left:-8px}
+.pt-department{display:grid;gap:6px;min-width:0;align-content:start}
+.pt #pt-dept{justify-content:space-between;text-align:left;width:100%;font-size:16px;font-weight:400;min-height:46px}
+.pt #pt-dept svg,.pt-dept-options svg{flex:none}
+.pt #pt-dept-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio .pt dialog.pt-dept-picker{padding:0;width:min(460px,94vw);border:1px solid var(--line);color:var(--ink)}
+.pt-dept-picker>div{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;max-height:80dvh;grid-template-rows:auto auto minmax(0,1fr)}
+.pt-dept-options{overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.pt .pt-dept-options button{width:100%;justify-content:space-between;text-align:left;min-height:48px;border:0;font-size:15px;overflow-wrap:anywhere}
+.pt .pt-dept-options button[aria-pressed=true]{background:var(--foam);color:var(--sea)}
+@media(max-width:600px){.studio .pt-grid:has(.pt-department){grid-template-columns:minmax(0,1fr)}.studio .pt dialog.pt-dept-picker{margin:6dvh auto auto}}
