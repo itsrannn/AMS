@@ -54,7 +54,7 @@ try:
     patrol.set_viewport_size({"width":w,"height":800})
     assert patrol.evaluate("document.documentElement.scrollWidth<=innerWidth"),w
    patrol.set_viewport_size({"width":360,"height":800})
-  expect(pt.get_by_text("Department",exact=True)).to_be_visible(timeout=15000)
+  expect(pt.locator("#pt-dept-label")).to_be_visible(timeout=15000)
   fit()
   pt.locator("#pt-dept").click()
   expect(pt.locator(".pt-dept-options")).to_contain_text("QAS")
