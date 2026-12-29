@@ -1,3 +1,4 @@
+import {switchCompany} from "../features/internal-audit/Sharing"
 import {team} from "../features/internal-audit/CloudPanel";
 import {resetTeam} from "../features/internal-audit/cloud";
 import {useEffect,useState} from "react";
@@ -27,7 +28,7 @@ export function WorkspacePicker(){
   }
   void prepare();return()=>{live=false}
  },[s]);
- if(cloudLogout)return <div className="workspace-picker"><strong>AMS · {team?.role}</strong><small>{t("Live data · UNA per session","Data aktif · UNA per sesi")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{resetTeam(false)}}}>{t("Sign out","Keluar")}</button></div>
+ if(cloudLogout)return <div className="workspace-picker"><strong>{team?.spaces.find(w=>w.id===team?.company)?.name} · {team?.role}</strong>{team?.role==="owner"&&<select aria-label={t("Switch company","Pindah PT")} value={team.company} onChange={e=>switchCompany(e.target.value)}>{team.spaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>}<small>{t("Live data · private","Data aktif · privat")}</small><button onClick={async()=>{if(isSaving())return;try{await cloudLogout?.()}finally{resetTeam(false)}}}>{t("Sign out","Keluar")}</button></div>
  function change(value:string){
   if(isSaving()){setError(t("Save in progress. Try again.","Sedang menyimpan. Coba lagi."));return}
   if(value==="new"||value==="legacy"){

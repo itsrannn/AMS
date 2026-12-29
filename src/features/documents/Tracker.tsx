@@ -1,3 +1,4 @@
+import { Manual } from "./Manual";
 import { currentSpace } from "../internal-audit/vault";
 import { useState } from "react";
 import { useApp } from "../../app/context";
@@ -16,6 +17,8 @@ export default function Tracker() {
   const [busy, wait] = useState(false),
     [message, tell] = useState(""),
     [q, search] = useState("");
+  const [manual, openManual] = useState(false),
+    [excel, openExcel] = useState(false);
   const labels = [
     t("Document number", "Nomor dokumen"),
     t("Revision", "Revisi"),
@@ -184,7 +187,38 @@ export default function Tracker() {
     );
   return (
     <div className="pt">
-      <div className="pt-card">
+      <div className="ws-line">
+        <button
+          className="pt-primary"
+          disabled={busy || !!grid.length || manual}
+          onClick={() => {
+            openManual(true);
+            openExcel(false);
+            tell("");
+          }}
+        >
+          + {t("Track document", "Tambah monitoring")}
+        </button>
+        <button
+          disabled={busy || manual || !!grid.length}
+          aria-expanded={excel}
+          onClick={() => openExcel(!excel)}
+        >
+          {t("Import Excel", "Impor Excel")}
+        </button>
+      </div>
+      {manual && (
+        <Manual
+          store={s}
+          close={(msg) => {
+            openManual(false);
+            tell(msg);
+            search("");
+          }}
+        />
+      )}
+      {message && <p role="status">{message}</p>}
+      <div className="pt-card" style={{ display: excel ? "grid" : "none" }}>
         <label>
           {t("Import .xlsx · Document sheet", "Impor .xlsx · Sheet Document")}
           <input
@@ -205,7 +239,7 @@ export default function Tracker() {
             "Hanya riwayat pengajuan yang diperbarui. Revisi master tetap.",
           )}
         </small>
-        {message && <p role="status">{message}</p>}
+
         {grid.length > 0 && (
           <>
             <label>
@@ -326,10 +360,10 @@ export default function Tracker() {
         <input value={q} onChange={(e) => search(e.target.value)} />
       </label>
       <Follow
-        key={grid.length ? "preview" : "live"}
+        key={grid.length ? "preview" : manual ? "manual" : "live"}
         rows={records}
         save={
-          grid.length
+          grid.length || manual
             ? undefined
             : async (before, after) => {
                 const changes = (s.changes ?? []).map((c) =>

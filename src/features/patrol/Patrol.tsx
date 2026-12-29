@@ -7,7 +7,7 @@ import {team} from "../internal-audit/CloudPanel"
 import {currentSpace,guestSpace} from "../internal-audit/vault"
 import {useAuditStore,cloudLogout} from "../internal-audit/session"
 import {type Store} from "../internal-audit/model"
-import {apply,candidates,day,pareto,type Finding,type Round} from "./model"
+import {removeRound,restoreRound,apply,candidates,day,pareto,type Finding,type Round} from "./model"
 import {repository,type Repo,type Snapshot} from "./storage"
 import "./patrol.css"
 
@@ -50,6 +50,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const [from,start]=useState(""),[to,end]=useState(""),[audit,source]=useState(false)
  const [now,tick]=useState(()=>day())
  const lock=useRef(false),camera=useRef<HTMLInputElement>(null)
+ const [removing,remove]=useState("")
  const [retry,attempt]=useState(0)
  useEffect(()=>{
   let live=true
@@ -90,7 +91,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  const overdue=pending.filter(late).length
  const visible=tab===0?(active?book.items.filter(f=>f.round===active.id):pending.slice(0,5)):tab===1?book.items.filter(f=>(filter==="all"||(filter==="pending"&&f.status!=="closed")||filter===f.status||(filter==="late"&&late(f))||(filter==="today"&&f.due===now&&f.status!=="closed"))&&[f.dept,f.area,f.description,f.pic,categories[f.category]].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")):book.items.filter(f=>f.round===selected)
  const warning=error==="conflict"?t("Changes on another device. Local copy retained. Resolve before syncing.","Ada perubahan di perangkat lain. Salinan lokal tetap ada. Selesaikan konflik sebelum sinkronisasi."):error==="photo"?t("Could not process photo. Try JPEG.","Foto gagal diproses. Coba JPEG."):error==="save"?t("Save failed. Keep this screen open and check storage.","Gagal menyimpan. Jangan tutup halaman. Periksa penyimpanan."):t("Sync unavailable. Check connection and retry.","Sinkronisasi gagal. Periksa koneksi lalu coba lagi.")
- function move(n:number){if(location.hash.endsWith("/follow-up"))history.replaceState(null,"","#/patrol");show(n);select("");window.scrollTo(0,0)}
+ function move(n:number){if(location.hash.endsWith("/follow-up"))history.replaceState(null,"","#/patrol");show(n);remove("");select("");window.scrollTo(0,0)}
  async function save(r:Round,f?:Finding,next=false){
   if(!snapshot||lock.current)return
   lock.current=true;wait(true)
@@ -103,6 +104,14 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
    if(repo.cloud)attempt(x=>x+1)
   }catch(e){fail(e instanceof Error&&e.message==="CONFLICT"?"conflict":"save")}
   finally{lock.current=false;wait(false)}
+ }
+ async function changeRound(id:string,restore=false){
+ if(!snapshot||lock.current||error==="conflict")return
+ lock.current=true;wait(true)
+ try{
+ const next=await repo.save(snapshot,(restore?restoreRound:removeRound)(book,id))
+ set(next);fail("");remove("");select("");if(repo.cloud)attempt(n=>n+1)
+ }catch{fail("save")}finally{lock.current=false;wait(false)}
  }
  function fresh(r:Round):Finding{
   return {id:crypto.randomUUID(),at:new Date().toISOString(),round:r.id,dept:r.dept,area:r.area,category:"",risk:"",description:"",action:"",before:[],after:[],due:"",pic:"",status:"draft"}
@@ -206,7 +215,19 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {tab===2&&(scope?<><div className="pt-line pt-tools"><button onClick={()=>select("")}>{t("All rounds","Semua sesi")}</button><button onClick={()=>window.print()}><Printer size={16}/>{t("Print / PDF","Cetak / PDF")}</button></div>
  <h2>{scope.dept} · {scope.area}</h2><small>{date(scope.start)} – {scope.end?date(scope.end):"…"}</small>
  <strong>{visible.length} {t("records","catatan")} · {visible.filter(f=>f.status==="closed").length} {statuses.closed}</strong>{list}
- <div className="pt-report">{visible.map(f=><div key={f.id}><h3>{f.description} · {statuses[f.status]}</h3><p>{categories[f.category]} · {risks[f.risk]} · {f.pic} {f.due}</p><p>{f.action} {f.closed&&date(f.closed)}</p>{(["before","after"] as const).map(side=><div key={side}>{side==="before"?t("Before","Sebelum"):t("After","Sesudah")}{f[side].map(id=><Photo key={id} repo={repo} id={id}/>)}</div>)}</div>)}</div></>:<div className="pt-list">{book.rounds.map(r=><div className="pt-row" key={r.id}><button onClick={()=>select(r.id)}><span><strong>{r.dept} · {r.area}</strong><small>{date(r.start)} · {r.end?t("Finished","Selesai"):t("Active","Aktif")}</small></span><b>{book.items.filter(f=>f.round===r.id).length} {t("records","catatan")}</b><ChevronRight size={16}/></button></div>)}{!book.rounds.length&&<p>{t("No patrols yet.","Belum ada sesi patroli.")}</p>}</div>)}
+ <div className="pt-report">{visible.map(f=><div key={f.id}><h3>{f.description} · {statuses[f.status]}</h3><p>{categories[f.category]} · {risks[f.risk]} · {f.pic} {f.due}</p><p>{f.action} {f.closed&&date(f.closed)}</p>{(["before","after"] as const).map(side=><div key={side}>{side==="before"?t("Before","Sebelum"):t("After","Sesudah")}{f[side].map(id=><Photo key={id} repo={repo} id={id}/>)}</div>)}</div>)}</div></>:<div className="round-cards">{book.rounds.map(r=>{
+ const count=book.items.filter(f=>f.round===r.id).length
+ return <article key={r.id}>
+ <button className="round-open" onClick={()=>select(r.id)}><span><strong>{r.dept} · {r.area}</strong><small>{date(r.start)}</small></span><ChevronRight size={18}/></button>
+ <div className="ws-line"><b>{r.end?t("Finished","Selesai"):t("Active","Aktif")} · {count} {t("records","catatan")}</b>
+ <button className="round-delete" disabled={busy||error==="conflict"} onClick={()=>remove(r.id)}>{t("Delete","Hapus")}</button></div>
+ {removing===r.id&&<div role="alert"><p>{t("Move this patrol and its records to trash?","Pindahkan sesi ini beserta seluruh catatannya ke sampah?")} ({count})</p>
+ <div className="ws-line"><button disabled={busy} onClick={()=>remove("")}>{t("Cancel","Batal")}</button><button className="round-delete" disabled={busy} onClick={()=>changeRound(r.id)}>{t("Move to trash","Pindahkan ke sampah")}</button></div></div>}
+ </article>})}
+ {!book.rounds.length&&<p>{t("No patrols yet.","Belum ada sesi patroli.")}</p>}
+ {!!book.trash?.length&&<details className="ws-panel"><summary>{t("Trash","Sampah")} · {book.trash.length}</summary>{book.trash.map(({round:r,items})=><div key={r.id} className="ws-line"><span>{r.dept} · {r.area} · {date(r.start)} ({items.length})</span>
+ {!r.end&&active?<small>{t("Finish the active patrol first","Selesaikan patroli aktif dulu")}</small>:<button disabled={busy||error==="conflict"} onClick={()=>changeRound(r.id,true)}>{t("Restore","Pulihkan")}</button>}</div>)}</details>}
+ </div>)}
  {tab===3&&<div className="pt-card">
  <label>{t("Source","Sumber")}<select value={audit?"audit":"patrol"} onChange={e=>source(e.target.value==="audit")}><option value="patrol">{labels[0]}</option><option value="audit">{t("Internal audit","Audit internal")}</option></select></label>
  <div className="pt-grid"><label>{audit?t("Action start from","Mulai tindakan dari"):t("From","Dari")}<input type="date" max={to} value={from} onChange={e=>start(e.target.value)}/></label><label>{t("Until","Sampai")}<input type="date" min={from} value={to} onChange={e=>end(e.target.value)}/></label></div>

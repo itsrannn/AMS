@@ -69,7 +69,8 @@ const Patrol = lazy(()=>import("../features/patrol/Patrol"));
 const Internal = lazy(() => import("../features/internal-audit/Internal"));
 const TeamGate=lazy(()=>import("../features/internal-audit/CloudPanel"))
 const privateMode=typeof window!=="undefined"&&!!sessionStorage.getItem(staging?"ams.staging.team.v1":"ams.production.team.v1")
-const planKey=staging?"ams.team.plan":"ams.production.team.plan"
+import {planKey} from "../features/internal-audit/cloud"
+import "./controls.css"
 const compactKey=staging?"ams.staging.compact":"ams.production.compact"
 const storage = () => localAdapter(privateMode?{
  getItem:()=>sessionStorage.getItem(planKey),
@@ -209,7 +210,7 @@ export function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const title = activePath==="documents/changes" && studioEnabled ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
+  const title = activePath==="internal/settings"?t("Workspace Settings","Pengaturan workspace"):activePath==="documents/changes" && studioEnabled ? t("Document Change Tracker","Riwayat perubahan dokumen") : page === "patrol" ? t("Daily Patrol","Patroli harian") : page === "documents" ? (({ "documents/mapping":t("Document Mapping","Peta hubungan"),"documents/mapping/visual":t("Visual Mapping","Visual Mapping"),"documents/mapping/matrix":t("Relationship Matrix","Matriks hubungan"),"documents/review":t("Review Projects","Proyek review"),"documents/impact":t("Revision Impact","Dampak revisi")} as Record<string,string>)[activePath] ?? t("Document Register","Master dokumen")) :
     page === "internal"
       ? t("Internal Audit", "Audit Internal")
       : page === "planning"
@@ -304,7 +305,7 @@ export function App() {
               {childNav("internal/document",Files,t("Document Metadata","Prosedur & dokumen"))}
             </>}
             {childNav("internal/templates",FileText,t("Template Library","Template dokumen"))}
-            {childNav("internal/settings",Gear,t("Workspace Settings","Pengaturan modul"))}
+            {childNav("internal/settings",Gear,t("Workspace Settings","Pengaturan workspace"))}
           </div>
           <Suspense fallback={null}><WorkspacePicker/></Suspense>
           </> : <>
@@ -410,7 +411,7 @@ export function App() {
                 </div>
                 <h1>{title}</h1>{studioEnabled&&page==="dashboard"&&<time>{new Date().toLocaleDateString(p.lang==="id"?"id-ID":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</time>}
                 <p>
-                  {page === "patrol" ? privateMode?t("Personal records","Catatan pribadi"):t("Demo · Test data only","Demo · Data uji saja") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
+                  {activePath==="internal/settings"?t("Manage companies, viewer access and backups.","Kelola perusahaan, akses viewer dan cadangan."):activePath==="documents/changes"?t("Track requests and follow up with the PIC.","Pantau pengajuan dan tindak lanjut PIC."):page === "patrol" ? privateMode?t("Personal records","Catatan pribadi"):t("Demo · Test data only","Demo · Data uji saja") : page === "documents" ? t("Registry, relationships and change impact.","Daftar dokumen, hubungan dan dampak revisi.") : page === "internal"
                     ? t(
                         "Programs, findings and audit reports.",
                         "Program, temuan, dan laporan audit.",

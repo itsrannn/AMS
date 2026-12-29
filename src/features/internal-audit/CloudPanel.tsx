@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useApp } from "../../app/context";
-import { connectCloud, authKey, planKey, day, resetTeam } from "./cloud";
+import { connectCloud, authKey, planKey, clearPlans, day, resetTeam } from "./cloud";
 import { Sharing, Viewer } from "./Sharing";
 import { commit, enterCloud, isSaving, useAuditStore } from "./session";
 import { guestPassphrase, snapshot, unlock } from "./vault";
@@ -12,6 +12,15 @@ let startup: Promise<Client> | undefined;
 async function resume() {
   const c = await connectCloud(url, key);
   if (c.role !== "viewer") {
+    if(c.role==="owner"&&!sessionStorage.getItem(planKey)){
+      const plan=await c.loadPlan()
+      if(plan)sessionStorage.setItem(planKey+".rev",String(plan.plan_rev))
+      if(plan?.plan){
+        sessionStorage.setItem(planKey,JSON.stringify(plan.plan))
+        location.reload()
+        return new Promise<Client>(()=>{})
+      }
+    }
     const live = await c.openLive();
     enterCloud(null, live.data, live.write, async () => {
       await c.logout();
@@ -35,7 +44,7 @@ export default function TeamGate({ children }: { children: ReactNode }) {
       .catch(() => {
         if (alive) {
           sessionStorage.removeItem(authKey);
-          sessionStorage.removeItem(planKey);
+          clearPlans();
           fail(true);
           wait(false);
         }
@@ -191,14 +200,14 @@ export function CloudPanel() {
   async function backup() {
     if (!c || !s) throw Error();
     const copy = await snapshot(s);
-    const head = await c.save("AMS " + new Date().toISOString(), copy);
+    const head = await c.save((c.company==="primary"?"AMS ":"PT-"+c.company+" ") + new Date().toISOString(), copy);
     if ((await c.load(head)).data !== copy.data) throw Error();
     list(await c.list());
   }
   return (
     <>
       <Sharing client={c} />
-      <details
+      <details className="ws-panel"
         onToggle={(e) => {
           if (e.currentTarget.open) void run(async () => list(await c.list()));
         }}
@@ -207,7 +216,7 @@ export function CloudPanel() {
         <button disabled={busy} onClick={() => void run(backup)}>
           {t("Create backup", "Buat cadangan")}
         </button>
-        {items.map((item) => (
+        {items.filter(item=>c.company==="primary"?!item.name.startsWith("PT-"):item.name.startsWith("PT-"+c.company+" ")).map((item) => (
           <p key={item.snapshot}>
             {item.name}{" "}
             <button

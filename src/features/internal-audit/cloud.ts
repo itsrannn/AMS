@@ -8,8 +8,34 @@ import { blank, type Store as LiveStore } from "./model";
 import type { readEnvelope } from "./vault";
 type Store = NonNullable<Awaited<ReturnType<typeof readEnvelope>>>;
 type Head = { name: string; snapshot: string; revision: number };
-export const authKey = import.meta.env.MODE==="staging"?"ams.staging.team.v1":"ams.production.team.v1";
-export const planKey = import.meta.env.MODE==="staging"?"ams.team.plan":"ams.production.team.plan";
+export const authKey =
+  import.meta.env.MODE === "staging"
+    ? "ams.staging.team.v1"
+    : "ams.production.team.v1";
+export const companyKey = authKey + ".company";
+export const selectedCompany = () =>
+  typeof window === "undefined"
+    ? "primary"
+    : sessionStorage.getItem(companyKey) || "primary";
+const planBase =
+  import.meta.env.MODE === "staging"
+    ? "ams.team.plan"
+    : "ams.production.team.plan";
+export const planKey =
+  planBase + (selectedCompany() === "primary" ? "" : "." + selectedCompany());
+export function clearPlans() {
+  for (const k of Object.keys(sessionStorage))
+    if (k === planBase || k.startsWith(planBase + "."))
+      sessionStorage.removeItem(k);
+  sessionStorage.removeItem(companyKey);
+}
+export type Company = { id: string; name: string };
+export type Feature = "documents" | "tracker" | "una" | "audit" | "patrol";
+export type Access = { email: string; company: string; features: Feature[] };
+export type ReadSpace = Workspace &
+  Company & { features: Feature[] } & Partial<
+    Record<Exclude<Feature, "documents">, string[][]>
+  >;
 export const day = () => Math.floor((Date.now() + 7 * 3600000) / 86400000);
 type Ticket = {
   access_token: string;
@@ -21,7 +47,7 @@ type Ticket = {
 };
 export function resetTeam(login = true) {
   sessionStorage.removeItem(authKey);
-  sessionStorage.removeItem(planKey);
+  clearPlans();
   history.replaceState(null, "", login ? "#/login" : "#/dashboard");
   location.reload();
 }
@@ -96,7 +122,8 @@ export async function connectCloud(
     return response;
   }
   const members = "/rest/v1/ams_access";
-  const shared = "/rest/v1/ams_shared_docs";
+  const companies = "/rest/v1/ams_companies",
+    grants = "/rest/v1/ams_feature_access";
   const role: Member["role"] | undefined = (
     await (
       await api(
@@ -108,6 +135,19 @@ export async function connectCloud(
     await api("/auth/v1/logout?scope=local", "POST");
     throw Error("DENIED");
   }
+  if (email) clearPlans();
+  const company = role === "owner" ? selectedCompany() : "primary";
+  if (company !== "primary" && !/^[a-f0-9-]{36}$/.test(company))
+    throw Error("COMPANY");
+  const where = "?id=eq." + company;
+  const prefix =
+    company === "primary" ? "patrol-v1-" : "pt-" + company + "-rounds-";
+  const spaces: Company[] =
+    role === "owner"
+      ? await (await api(companies + "?select=id,name&order=name")).json()
+      : [];
+  if (!spaces.length) spaces.push({ id: "primary", name: "PT A" });
+  if (!spaces.some((w) => w.id === company)) throw Error("COMPANY");
   active = true;
   sessionStorage.setItem(authKey, JSON.stringify(ticket));
   const table = "/rest/v1/ams_workspaces";
@@ -141,26 +181,42 @@ export async function connectCloud(
     if (rows.length !== 1) throw Error("CONFLICT");
     return rows[0];
   }
-  async function patrolAccess(){
-    if(role==="viewer" || (await (await api("/auth/v1/user")).json()).id!==user.id) throw Error("DENIED");
-    const path=(id:string)=>{
-      if(!/^[a-z0-9-]+$/.test(id)) throw Error("ID");
-      return object("patrol-v1-"+id);
+  async function patrolAccess() {
+    if (
+      role === "viewer" ||
+      (await (await api("/auth/v1/user")).json()).id !== user.id
+    )
+      throw Error("DENIED");
+    const path = (id: string) => {
+      if (!/^[a-z0-9-]+$/.test(id)) throw Error("ID");
+      return object(prefix + id);
     };
     return {
-      scope:"cloud:"+user.id,
-      async get(id:string){return (await api(path(id))).json()},
-      async put(id:string,data:unknown){await api(path(id),"POST",data)},
-      async latest(){
-        const rows=await (await api("/storage/v1/object/list/ams-staging","POST",{
-          prefix:user.id+"/",search:"patrol-v1-book-",limit:1,sortBy:{column:"name",order:"desc"}
-        })).json();
-        if(!rows.length)return 0;
-        const m=/^patrol-v1-book-([0-9]+)\.json$/.exec(rows[0].name);
-        if(!m) throw Error("FORMAT");
+      scope: "cloud:" + user.id + (company === "primary" ? "" : ":" + company),
+      async get(id: string) {
+        return (await api(path(id))).json();
+      },
+      async put(id: string, data: unknown) {
+        await api(path(id), "POST", data);
+      },
+      async latest() {
+        const rows = await (
+          await api("/storage/v1/object/list/ams-staging", "POST", {
+            prefix: user.id + "/",
+            search: prefix + "book-",
+            limit: 1,
+            sortBy: { column: "name", order: "desc" },
+          })
+        ).json();
+        if (!rows.length) return 0;
+        if (!rows[0].name.startsWith(prefix)) throw Error("FORMAT");
+        const m = /^book-([0-9]+)\.json$/.exec(
+          rows[0].name.slice(prefix.length),
+        );
+        if (!m) throw Error("FORMAT");
         return Number(m[1]);
-      }
-    }
+      },
+    };
   }
   return {
     patrolAccess,
@@ -182,23 +238,91 @@ export async function connectCloud(
       api(members, "POST", { email: email.trim().toLowerCase(), role }),
     revoke: (email: string) =>
       api(members + "?email=eq." + encodeURIComponent(email), "DELETE"),
-    shared: async (): Promise<string[]> =>
-      (await (await api(shared)).json()).map(
-        (r: { doc_id: string }) => r.doc_id,
-      ),
-    share: (id: string, show: boolean) =>
-      show
-        ? api(shared, "POST", { doc_id: id })
-        : api(shared + "?doc_id=eq." + encodeURIComponent(id), "DELETE"),
-    async view(): Promise<Workspace> {
-      const row = (await (await api("/rest/v1/ams_viewer")).json())[0];
-      if (!row) throw Error("DENIED");
-      return { ...row.data, projects: [], checked: [], assessments: [] };
+    spaces,
+    company,
+    async addCompany(name: string) {
+      const id = crypto.randomUUID();
+      await api(companies, "POST", {
+        id,
+        name,
+        payload: { ...blank(), company: name },
+      });
+      return id;
+    },
+    async rename(name: string) {
+      if (
+        !(await (await api(companies + where, "PATCH", { name })).json()).length
+      )
+        throw Error("DENIED");
+    },
+    async rights(): Promise<Access[]> {
+      return (await api(grants + "?company=eq." + company)).json();
+    },
+    async saveRights(email: string, features: Feature[], exists: boolean) {
+      const url =
+        grants +
+        "?company=eq." +
+        company +
+        "&email=eq." +
+        encodeURIComponent(email);
+      const result = await (
+        await (exists
+          ? api(url, "PATCH", { features })
+          : api(grants, "POST", { email, company, features }))
+      ).json();
+      if (result.length !== 1) throw Error("DENIED");
+    },
+    async view(): Promise<ReadSpace[]> {
+      const result = await (
+        await api("/rest/v1/rpc/ams_viewer_features", "POST", {})
+      ).json();
+      return result.map(({ data }: { data: ReadSpace }) => ({
+        ...data,
+        features: data.features ?? ["documents"],
+        projects: [],
+        checked: [],
+        assessments: [],
+      }));
+    },
+    async loadPlan() {
+      return (
+        await (await api(companies + where + "&select=plan,plan_rev")).json()
+      )[0] as { plan: unknown; plan_rev: number } | undefined;
+    },
+    async savePlan(plan: unknown, rev: number) {
+      if (
+        !(
+          await (
+            await api(
+              companies + where + "&plan_rev=eq." + rev + "&select=plan_rev",
+              "PATCH",
+              { plan, plan_rev: rev + 1 },
+            )
+          ).json()
+        ).length
+      )
+        throw Error("CONFLICT");
+    },
+    async publishRounds(summary: string[][]) {
+      if (
+        !(
+          await (
+            await api(companies + where + "&select=id", "PATCH", {
+              patrol_summary: summary,
+            })
+          ).json()
+        ).length
+      )
+        throw Error("DENIED");
     },
     async openLive() {
-      const path = "/rest/v1/ams_live";
-      const rows = await (await api(path + "?select=revision,payload")).json();
-      if (!rows.length && role !== "owner") throw Error("EMPTY");
+      const primary = company === "primary",
+        path = primary ? "/rest/v1/ams_live" : companies + where,
+        select = primary ? "?" : "&";
+      const rows = await (
+        await api(path + select + "select=revision,payload")
+      ).json();
+      if (!rows.length && (!primary || role !== "owner")) throw Error("EMPTY");
       const first =
         rows[0] ??
         (await (await api(path, "POST", { payload: blank() })).json())[0];
@@ -208,7 +332,7 @@ export async function connectCloud(
         write: async (payload: LiveStore) => {
           const saved = await (
             await api(
-              path + "?select=revision&revision=eq." + revision,
+              path + select + "select=revision&revision=eq." + revision,
               "PATCH",
               { payload, revision: revision + 1 },
             )
@@ -228,7 +352,7 @@ export async function connectCloud(
     logout: async () => {
       ended = true;
       sessionStorage.removeItem(authKey);
-      sessionStorage.removeItem(planKey);
+      clearPlans();
       await fetch(url + "/auth/v1/logout?scope=local", {
         method: "POST",
         keepalive: true,

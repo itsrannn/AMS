@@ -55,7 +55,7 @@ export async function repository(scope:string,remote?:Remote){
   }
   if(!dirty)return local
   const uploaded=new Set(local.uploaded)
-  for(const id of local.book.items.flatMap(i=>[...i.before,...i.after])){
+  for(const id of [...local.book.items,...(local.book.trash||[]).flatMap(t=>t.items)].flatMap(i=>[...i.before,...i.after])){
    if(uploaded.has(id))continue
    const jpeg=await photo(id)
    try{await remote.put(id,{jpeg})}catch(e){if((await remote.get(id)).jpeg!==jpeg)throw e}

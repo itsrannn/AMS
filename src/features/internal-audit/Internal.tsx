@@ -316,9 +316,9 @@ function Workspace({ s }: { s: Store }) {
         {screen === "template" ? (
           <TemplateLibrary s={s} save={save} />
         ) : screen === "settings" ? (
-          <section className="panel panel-pad">
-            <h2>{ui("Pengaturan & riwayat")}</h2>
+          <section className="ws-stack">
             {cloudLogout && <CloudPanel/>}
+            <details className="ws-panel" open={!cloudLogout}><summary>{ui("Pengaturan modul")}</summary>
             <Field name={ui("Perusahaan")}>
               <input
                 value={company}
@@ -390,6 +390,8 @@ function Workspace({ s }: { s: Store }) {
                 }catch(err){chooseSpace(old);notify(String(err))}
               }}/>
             </Field>:<><button onClick={lock}>{ui("Kunci")}</button><p>{ui("Pemulihan tersedia di layar akses pada profil browser kosong. Simpan frasa sandi terpisah.")}</p></>}
+            </details>
+            <details className="ws-panel"><summary>{ui("Pengaturan & riwayat")} · 30</summary>
             {s.logs
               .slice(-30)
               .reverse()
@@ -398,7 +400,7 @@ function Workspace({ s }: { s: Store }) {
                   {l.at} · {l.actor} · {l.action}
                 </p>
               ))}
-          </section>
+          </details></section>
         ) : screen === "reports" ? (
           <>
             <Field name={ui("Program audit")}>
