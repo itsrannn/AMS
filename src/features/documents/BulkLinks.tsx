@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import {useState} from "react";
 import {useApp} from "../../app/context";
 import {useAuditLanguage} from "../internal-audit/language";
@@ -44,10 +45,10 @@ function Editor({w,save,doc,close}:Pick<Props,"w"|"save">&{doc:Doc,close:()=>voi
  const ids=w.docs.filter(d=>picked.has(d.id)&&!existing.has(d.id)&&!blocked.has(d.id)).map(d=>d.id);
  const removed=Array.from(picked).filter(k=>existing.has(k));
  const count=ids.length+removed.length;
- function discard(){return !count||confirm(t("Discard unsaved changes?","Batalkan perubahan yang belum disimpan?"))}
+ async function discard(){return !count||(await askConfirm(t("Discard unsaved changes?","Batalkan perubahan yang belum disimpan?")))}
  async function submit(note:string){
   if(busy||!count)return;
-  if(removed.length&&!confirm(t("Remove links to these documents?","Hapus hubungan dengan dokumen berikut?")+"\n"+w.docs.filter(d=>removed.includes(d.id)).map(d=>d.code).join(", ")))return;
+  if(removed.length&&!(await askConfirm(t("Remove links to these documents?","Hapus hubungan dengan dokumen berikut?")+"\n"+w.docs.filter(d=>removed.includes(d.id)).map(d=>d.code).join(", "))))return;
   const deleted=new Set(removed.flatMap(k=>Array.from(existing.get(k)!)));
   wait(true);
   try{
@@ -56,13 +57,13 @@ function Editor({w,save,doc,close}:Pick<Props,"w"|"save">&{doc:Doc,close:()=>voi
    close();
   }catch(e){report(String(e));wait(false)}
  }
- return <Dialog title={t("Manage relationships","Kelola hubungan")} busy={busy} close={()=>{if(discard())close()}}>
+ return <Dialog title={t("Manage relationships","Kelola hubungan")} busy={busy} close={async()=>{if(await discard())close()}}>
  <form onSubmit={e=>{e.preventDefault();void submit(String(new FormData(e.currentTarget).get("note")||"").trim())}}>
  <strong>{doc.code} · {doc.title}</strong>
  <div className="dm-row">
- <select disabled={busy} aria-label={ui("Arah")} value={out?"out":"in"} onChange={e=>{if(!discard())return;direction(e.target.value==="out");pick(new Set())}}>
+ <select disabled={busy} aria-label={ui("Arah")} value={out?"out":"in"} onChange={async e=>{const value=e.target.value;if(!await discard())return;direction(value==="out");pick(new Set())}}>
  <option value="out">{ui("Dokumen ini →")}</option><option value="in">{ui("Dokumen ini ←")}</option></select>
- <select disabled={busy} aria-label={ui("Jenis")} value={kind} onChange={e=>{if(!discard())return;type(e.target.value);pick(new Set())}}>
+ <select disabled={busy} aria-label={ui("Jenis")} value={kind} onChange={async e=>{const value=e.target.value;if(!await discard())return;type(value);pick(new Set())}}>
  {["Mengacu pada","Menggunakan form","Induk dari","Menggunakan spesifikasi","Proses terkait"].map(k=><option key={k} value={k}>{ui(k)}</option>)}</select>
  </div>
  <input disabled={busy} type="search" aria-label={ui("Dokumen terkait")} placeholder={ui("Nomor, nama, departemen")} value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}/>

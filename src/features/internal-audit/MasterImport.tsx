@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import {checkDocumentNumbers} from "../documents/identity";
 import { useAuditLanguage } from "./language";
 import { useRef, useState } from "react";
@@ -73,7 +74,7 @@ export function MasterImport({
       pending.forEach((r) => validate(next, r));
       if (
         pending.length &&
-        confirm("Terapkan " + pending.length + " baris master?")
+        (await askConfirm("Terapkan " + pending.length + " baris master?"))
       ) {
         await save(next, "Impor master " + kind);
         set(pending.length + " baris tersimpan.");

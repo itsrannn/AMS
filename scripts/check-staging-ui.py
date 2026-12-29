@@ -79,7 +79,7 @@ try:
   pt.get_by_role("button",name="ENG · Teknik",exact=True).click()
   expect(pt.locator("#pt-dept")).to_contain_text("ENG")
   patrol.set_viewport_size({"width":360,"height":800})
-  pt.locator('[list="pt-area"]').fill("Line 1")
+  pt.locator('#pt-area').fill("Line 1")
   click("Start patrol")
   click("Finish patrol")
   expect(pt.get_by_text("No findings here.",exact=True)).to_be_visible()

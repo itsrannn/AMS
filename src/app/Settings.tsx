@@ -1,3 +1,4 @@
+import { askConfirm } from "./interaction";
 import { useRef } from "react";
 import { Download, Upload, Database, SlidersHorizontal } from "lucide-react";
 import { useApp } from "./context";
@@ -104,12 +105,12 @@ export function Settings() {
               try {
                 const next = readBackup(await f.text());
                 if (
-                  confirm(
+                  (await askConfirm(
                     t(
                       "Replace the current plan with this backup?",
                       "Ganti rencana saat ini dengan cadangan ini?",
                     ),
-                  ) &&
+                  )) &&
                   save(next)
                 )
                   notify(t("Backup restored", "Cadangan dipulihkan"));
@@ -126,14 +127,14 @@ export function Settings() {
           <hr />
           <div className="button-list">
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
+                  (await askConfirm(
                     t(
                       "Replace this plan with sample data?",
                       "Ganti rencana ini dengan data contoh?",
                     ),
-                  )
+                  ))
                 )
                   replace(demo());
               }}
@@ -141,14 +142,14 @@ export function Settings() {
               {t("Load demonstration data", "Muat data contoh")}
             </button>
             <button
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
+                  (await askConfirm(
                     t(
                       "Reset the plan and keep display preferences?",
                       "Reset rencana dan pertahankan preferensi tampilan?",
                     ),
-                  )
+                  ))
                 )
                   replace(fresh());
               }}
@@ -157,14 +158,14 @@ export function Settings() {
             </button>
             <button
               className="danger"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
+                  (await askConfirm(
                     t(
                       "Clear UNA planning data from this browser, including preferences?",
                       "Hapus data perencanaan UNA dari browser ini, termasuk preferensi?",
                     ),
-                  )
+                  ))
                 )
                   clear();
               }}

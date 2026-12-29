@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import { ingest, download, blobOf } from "./files";
@@ -156,8 +157,8 @@ export function Attachments({
                       ↑
                     </button>
                     <button
-                      onClick={() => {
-                        if (confirm(ui("Hapus lampiran ini?")))
+                      onClick={async () => {
+                        if ((await askConfirm(ui("Hapus lampiran ini?"))))
                           void save(
                             {
                               ...s,

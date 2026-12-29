@@ -1,3 +1,4 @@
+import { askConfirm, askText } from "../../app/interaction";
 import {cloudLogout} from "./session";
 import {CloudPanel} from "./CloudPanel";
 import Documents from "../documents/Documents";
@@ -247,7 +248,7 @@ function Workspace({ s }: { s: Store }) {
   }
   async function remove(r: Row) {
     if (r.kind==="document" && s.mapping && (s.mapping.checked.includes(r.id)||s.mapping.attachments[r.id]||s.mapping.links.some(l=>l.from===r.id||l.to===r.id)||s.mapping.projects.some(p=>p.scope.includes(r.id))||s.mapping.assessments.some(a=>a.source===r.id||a.items.some(i=>i.path.includes(r.id))))) return notify("Dokumen terhubung. Gunakan status Obsolete.");
-    if (!confirm("Hapus " + r.v.name + "?")) return;
+    if (!(await askConfirm("Hapus " + r.v.name + "?"))) return;
     if (
       s.rows.some((x) =>
         fields[x.kind].some(
@@ -378,7 +379,7 @@ function Workspace({ s }: { s: Store }) {
             {cloudLogout?null:guestSpace()?<Field name={ui("Pulihkan cadangan simulasi ke workspace baru")}>
               <input type="file" accept=".json" onChange={async e=>{
                 const file=e.target.files?.[0];if(!file)return;
-                const old=currentSpace(), name=prompt(ui("Nama workspace baru"))?.trim();
+                const old=currentSpace(), name=(await askText(ui("Nama workspace baru")))?.trim();
                 if(!name)return;
                 const key="demo:"+name;
                 try{

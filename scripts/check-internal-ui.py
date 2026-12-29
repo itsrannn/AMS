@@ -67,8 +67,9 @@ try:
             page.get_by_role("button",name="Unduh cadangan simulasi").click()
         backup_path=Path(tmp)/"backup.json"
         backup.value.save_as(backup_path)
-        page.once("dialog",lambda d:d.accept("Restored"))
-        page.get_by_label("Pulihkan cadangan simulasi ke workspace baru").set_input_files(backup_path)
+        page.get_by_label("Pulihkan cadangan simulasi ke workspace baru").set_input_files(backup_path) 
+        page.locator(".ams-panel input").fill("Restored")
+        page.locator(".ams-panel .ams-ok").click()
         expect(page.get_by_label("Ruang kerja",exact=True)).to_have_value("demo:Restored")
         page.get_by_role("button",name="Arsip audit",exact=True).click()
         expect(page.get_by_text("Audit internal simulasi · v1")).to_be_visible()
@@ -152,8 +153,8 @@ try:
         expect(modal.get_by_role("checkbox")).to_have_count(2)
         expect(modal.get_by_role("checkbox",name="FR-TEST-100")).to_be_checked()
         modal.get_by_role("checkbox",name="FR-TEST-100").uncheck()
-        page.once("dialog",lambda d:d.dismiss())
         modal.get_by_role("button",name="Simpan (1)").click()
+        page.locator(".ams-panel footer button").first.click()
         modal.get_by_role("button",name="Batal").click()
         expect(dm.get_by_role("button",name="Lepas",exact=True)).to_have_count(3)
         page.get_by_label("Ruang kerja",exact=True).select_option("demo:Restored")
@@ -175,6 +176,12 @@ try:
         page.get_by_role("button",name="Document Register",exact=True).click()
         expect(dm.get_by_role("button",name="+ Document",exact=True)).to_be_visible()
         # Exercise cloud isolation without credentials or network writes.
+        page.goto("http://localhost:4192/AMS-staging/#/documents/impact")
+        page.locator("select[name=source]").click()
+        expect(page.locator(".ams-picker[open]")).to_be_visible()
+        page.locator(".ams-picker input").fill("FR-TEST-100")
+        page.locator(".ams-options [role=option]").first.click()
+        expect(page.locator("select[name=source] option:checked")).to_contain_text("FR-TEST-100")
         role = "owner"
         remote = []
         objects = {}
@@ -197,6 +204,12 @@ try:
                 return route.fulfill(json=[{"role":role}])
             if "/ams_viewer" in req.url:
                 return route.fulfill(json=[{"data":{"id":"primary","name":"PT A","features":["documents"],"docs":[{"id":"d","code":"WI-SAMPLE-001","title":"Demo"}],"links":[]}}])
+            if "/ams_companies" in req.url:
+                if "select=id,name" in req.url:
+                    return route.fulfill(json=[{"id":"primary","name":"PT A"},{"id":"11111111-1111-1111-1111-111111111111","name":"PT B"}])
+                if "select=revision,payload" in req.url:
+                    return route.fulfill(json=remote)
+                return route.fulfill(json=[])
             if "/ams_live" in req.url:
                 if req.method=="POST":
                     remote.append(dict(req.post_data_json, revision=1))
@@ -204,6 +217,9 @@ try:
                     remote[0]=req.post_data_json
                 return route.fulfill(json=remote)
             return route.fulfill(json=[])
+        page.add_init_script("""if(sessionStorage.getItem('ams.staging.team.v1')){
+          new MutationObserver(()=>{if(document.querySelector('input[name=password]'))sessionStorage.setItem('loginFlash','yes')}).observe(document,{childList:true,subtree:true})
+        }""")
         page.route("https://*.supabase.co/**", mock_cloud)
         page.goto("http://localhost:4192/AMS-staging/#/internal/settings")
         page.goto("http://localhost:4192/AMS-staging/#/login")
@@ -238,7 +254,7 @@ try:
         patrol.locator("#pt-dept").click()
         patrol.get_by_role("searchbox",name="Search departments").fill("QA")
         patrol.get_by_role("button",name="Use manually · QA").click()
-        patrol.locator('[list="pt-area"]').fill("Synthetic area")
+        patrol.locator('#pt-area').fill("Synthetic area")
         patrol.get_by_role("button",name="Start patrol").click()
         expect(patrol.get_by_role("button",name="Finish patrol")).to_be_enabled()
         expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
@@ -260,6 +276,11 @@ try:
         page.goto("http://localhost:4192/AMS-staging/#/documents")
         page.reload()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
+        picker=page.get_by_label("Switch company",exact=True)
+        picker.click()
+        page.locator(".ams-picker").get_by_text("PT B",exact=True).click() 
+        expect(page.locator(".workspace-picker strong")).to_contain_text("PT B")
+        assert not page.evaluate("sessionStorage.getItem('loginFlash')")
         page.get_by_role("button",name="Sign out",exact=True).click()
         expect(page.get_by_label("Workspace",exact=True)).to_be_attached()
         page.goto("http://localhost:4192/AMS-staging/#/documents")
@@ -293,8 +314,9 @@ try:
         assert not page.evaluate("sessionStorage.getItem('ams.staging.team.v1')")
         page.goto("http://localhost:4192/AMS-staging/#/documents")
         # Protected workspace remains available with original passphrase.
-        page.once("dialog",lambda d:d.accept("Legacy-test"))
-        page.get_by_label("Workspace",exact=True).select_option("legacy")
+        page.get_by_label("Workspace",exact=True).select_option("legacy") 
+        page.locator(".ams-panel input").fill("Legacy-test")
+        page.locator(".ams-panel .ams-ok").click()
         expect(page.locator("input[type=password]")).to_be_visible()
         page.locator("input[type=password]").fill("synthetic-legacy-only")
         page.get_by_role("button",name="Create audit workspace").click()

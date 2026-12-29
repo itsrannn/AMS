@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import { useState, useEffect, type ReactNode } from "react";
 import { useApp } from "../../app/context";
 import { connectCloud, authKey, planKey, clearPlans, day, resetTeam } from "./cloud";
@@ -92,6 +93,7 @@ export default function TeamGate({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", check);
     };
   }, [client]);
+  if(busy&&!client)return <main className="ams-opening" role="status" aria-live="polite"><strong>AMS</strong><span>{t("Opening workspace…","Membuka workspace…")}</span></main>
   if (client)
     return client.role === "viewer" ? (
       <Viewer client={client} close={() => resetTeam(false)} />
@@ -229,12 +231,12 @@ export function CloudPanel() {
                     true,
                   );
                   if (
-                    !confirm(
+                    !(await askConfirm(
                       t(
                         "Replace internal data after backup? Rows: ",
                         "Ganti data internal setelah pencadangan? Baris: ",
                       ) + next.data.rows.length,
-                    )
+                    ))
                   )
                     return;
                   await backup();

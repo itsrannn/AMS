@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import { Field, Modal } from "../../components/Common";
@@ -181,13 +182,13 @@ export function Editor({
         );
         if (
           (conflict.length || holiday) &&
-          !confirm(
+          !(await askConfirm(
             "Peringatan jadwal: " +
               [...conflict.map((g) => "Bentrok " + g.v.name), holiday?.name]
                 .filter(Boolean)
                 .join(", ") +
               ". Tetap simpan?",
-          )
+          ))
         )
           return;
       }
@@ -218,8 +219,8 @@ export function Editor({
   return (
     <Modal
       title={ui(titles[r.kind]) + " · " + ui(old ? "Detail" : "Baru")}
-      close={() => {
-        if (!dirty || confirm(ui("Buang perubahan yang belum disimpan?")))
+      close={async () => {
+        if (!dirty || (await askConfirm(ui("Buang perubahan yang belum disimpan?"))))
           close();
       }}
     >

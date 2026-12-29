@@ -2,6 +2,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import "./styles/app.css";
 import "./styles/studio.css";
+import {installControls} from "./app/interaction"
+import "./styles/interaction.css"
+installControls()
 createRoot(document.getElementById("root")!).render(<App />);
 if(import.meta.env.PROD && "serviceWorker" in navigator){
  window.addEventListener("load",()=>{

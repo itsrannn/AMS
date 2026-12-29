@@ -1,3 +1,5 @@
+import {Suggest} from "../../app/Suggest"
+import { askConfirm } from "../../app/interaction";
 import { useState } from "react";
 import {
   CalendarOff,
@@ -151,21 +153,11 @@ export function ShutdownForm({
         />
       </Field>
       <Field name={t("Reason", "Alasan")}>
-        <input
-          required
-          list="shutdown-reasons"
-          value={s.reason}
-          onChange={(e) => change({ reason: e.target.value })}
-        />
-        <datalist id="shutdown-reasons">
-          {[
+        <Suggest required value={s.reason} choose={reason=>change({reason})} options={[
             t("Planned annual maintenance", "Pemeliharaan tahunan"),
             t("Seasonal non-operation", "Libur musiman"),
             t("Factory overhaul", "Overhaul pabrik"),
-          ].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </datalist>
+          ].map(value=>({value}))}/>
       </Field>
       <StatusSelect value={s.status} change={(status) => change({ status })} />
       <Field wide name={t("Additional notes", "Catatan tambahan")}>
@@ -263,14 +255,14 @@ export function Records() {
                           <button
                             className="icon"
                             aria-label={t("Delete blackout", "Hapus blackout")}
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                confirm(
+                                (await askConfirm(
                                   t(
                                     "Delete this blackout date?",
                                     "Hapus tanggal blackout ini?",
                                   ),
-                                )
+                                ))
                               )
                                 save({
                                   ...p,
@@ -346,14 +338,14 @@ export function Records() {
               <button
                 className="icon"
                 aria-label={t("Delete period", "Hapus periode")}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    (await askConfirm(
                       t(
                         "Delete this shutdown period?",
                         "Hapus periode shutdown ini?",
                       ),
-                    )
+                    ))
                   )
                     save({
                       ...p,

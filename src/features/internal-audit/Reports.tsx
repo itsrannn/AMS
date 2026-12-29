@@ -1,3 +1,4 @@
+import { askText } from "../../app/interaction";
 import { useAuditLanguage } from "./language";
 import { useEffect, useState } from "react";
 import {
@@ -65,7 +66,7 @@ export function Reports({ s, p, save }: { s: Store; p: Row; save: Save }) {
         history = s.archives.filter((a) => a.program === p.id);
       const reason =
         final && history.length
-          ? prompt(ui("Alasan revisi terkendali?"))
+          ? (await askText(ui("Alasan revisi terkendali?")))
           : "Finalisasi awal";
       if (final && !reason?.trim()) return;
       const pdf = await generate(

@@ -16,7 +16,9 @@ export default function Review({w,save,select,id,impact}:Props & {id:string,impa
   };
   const code=(key:string)=>docs.get(key)?.code ?? "Dokumen hilang";
   const project=w.projects.find(p=>p.id===current) ?? w.projects[0];
+  const [term,find]=useState("")
   const selected=scope ?? w.docs.map(d=>d.id);
+  const selectedIds=new Set(selected)
   async function persist(next:typeof w, after?:()=>void){
     setBusy(true);
     setError("");
@@ -91,10 +93,9 @@ export default function Review({w,save,select,id,impact}:Props & {id:string,impa
         </div>
         <details>
           <summary>{ui("Pilih lingkup dokumen")}</summary>
-          <select multiple aria-label={ui("Lingkup dokumen")} style={{width:"100%",height:180}} value={selected}
-            onChange={event=>setScope(Array.from(event.currentTarget.selectedOptions,o=>o.value))}>
-            {w.docs.map(d=><option key={d.id} value={d.id}>{d.code} · {d.title}</option>)}
-          </select>
+          <input type="search" aria-label={ui("Lingkup dokumen")} value={term} placeholder={ui("Cari dokumen")} onChange={e=>find(e.target.value)}/>
+          <div className="ams-scope">{w.docs.filter(d=>(d.code+" "+d.title).toLowerCase().includes(term.toLowerCase())).map(d=><label key={d.id}><input type="checkbox" checked={selectedIds.has(d.id)} onChange={e=>setScope(e.target.checked?[...selected,d.id]:selected.filter(k=>k!==d.id))}/>{d.code} · {d.title}</label>)}</div>
+          <button type="button" onClick={()=>setScope([])}>{ui("Kosongkan")}</button>
           <button type="button" onClick={()=>setScope(null)}>{ui("Pilih semua")}</button>
         </details>
       </form>

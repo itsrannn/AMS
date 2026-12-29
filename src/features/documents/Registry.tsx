@@ -1,3 +1,4 @@
+import {Suggest} from "../../app/Suggest"
 import {infer,defaults} from "./batch";
 import {Dialog} from "./Dialog";
 import {useApp} from "../../app/context";
@@ -121,8 +122,7 @@ export default function Registry({w,save,select,readOnly=false}: Props & {readOn
        </select>
       </label>
       <label>{ui("Departemen")}
-       <input disabled={busy} list="dm-departments" autoComplete="off" placeholder={t("Search ABBR or name","Cari ABBR atau nama")} value={draft.dept||""} onChange={e=>edit({...draft,dept:e.target.value})}/>
-       <datalist id="dm-departments">{departments.filter(d=>d.abbr).map(d=><option key={d.id} value={d.abbr} label={d.name}/>)}</datalist>
+       <Suggest disabled={busy} placeholder={t("Search ABBR or name","Cari ABBR atau nama")} value={draft.dept||""} choose={dept=>edit({...draft,dept})} options={departments.filter(d=>d.abbr).map(d=>({value:d.abbr,label:d.name}))}/>
        <small>{departments.find(d=>d.abbr&&key(d.abbr)===key(draft.dept||""))?.name|| (draft.code.split("-").length>=3?t("No match. Select manually or leave blank.","Tidak ada kecocokan. Pilih manual atau kosongkan."):"")}</small>
       </label>
       <label>{ui("Revisi")}<input disabled={busy} value={draft.rev||""} onChange={e=>edit({...draft,rev:e.target.value})}/></label>

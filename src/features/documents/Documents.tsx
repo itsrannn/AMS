@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import FocusSearch from "./FocusSearch";
 import {BulkLinks} from "./BulkLinks";
 import {useMemo,useState,useEffect} from "react";
@@ -83,7 +84,7 @@ export default function Documents({s}:{s:Store}){
  <button onClick={()=>apply({...w,checked:checked?w.checked.filter(k=>k!==id):[...w.checked,id]})}>{ui(checked?"Buka kembali":"Tandai sudah diperiksa")}</button><BulkLinks w={w} save={save} doc={doc}/></div>
  <h3>{ui("Hubungan langsung")} ({links.length})</h3>
  {links.map((l,i)=><div className="dm-row" key={i}><button onClick={()=>select(l.from)}>{names.get(l.from)}</button> → {ui(l.kind)} → <button onClick={()=>select(l.to)}>{names.get(l.to)}</button>{l.note}
- <button onClick={()=>{if(confirm(ui("Hapus hubungan ini?")))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>{ui("Lepas")}</button></div>)}
+ <button onClick={async ()=>{if((await askConfirm(ui("Hapus hubungan ini?"))))apply({...w,links:w.links.filter(x=>x!==l),checked:w.checked.filter(k=>k!==l.from&&k!==l.to)})}}>{ui("Lepas")}</button></div>)}
  <h3>{ui("Jalur tidak langsung")}</h3>
  {!indirect.length&&<p>{t("No indirect paths.","Tidak ada jalur tidak langsung.")}</p>}
  {indirect.map(([k,path])=><div className="dm-row" key={k}>{path.map((x,i)=><span key={x}>{i>0?" ── ":""}<button title={w.docs.find(d=>d.id===x)?.title} onClick={()=>select(x)}>{names.get(x)}</button></span>)}</div>)}

@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import { useState, useEffect } from "react";
 import { useApp } from "../../app/context";
 import {
@@ -270,16 +271,16 @@ export function Sharing({ client: c }: { client: Client }) {
             {m.role !== "owner" && (
               <button
                 disabled={busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    (await askConfirm(
                       t(
                         "Revoke access to all companies for ",
                         "Cabut akses seluruh PT untuk ",
                       ) +
                         m.email +
                         "?",
-                    )
+                    ))
                   )
                     void run(async () => {
                       await c.revoke(m.email);
@@ -296,16 +297,16 @@ export function Sharing({ client: c }: { client: Client }) {
         {c.company === "primary" && (
           <form
             className="ws-line"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const mail = String(new FormData(e.currentTarget).get("email"));
               if (
-                confirm(
+                (await askConfirm(
                   t(
                     "Grant editing rights for PT A?",
                     "Izinkan pengeditan PT A?",
                   ),
-                )
+                ))
               )
                 void run(() => c.allow(mail, "admin"));
             }}

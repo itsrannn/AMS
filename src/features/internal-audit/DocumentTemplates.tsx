@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import {
   hasOfficeFolder,
   selectOfficeFolder,
@@ -118,20 +119,17 @@ export function DocumentTemplates({
   useEffect(() => {
     if (!dirty) return;
     const leave = (e: BeforeUnloadEvent) => e.preventDefault();
-    const confirmNav = (e: Event) => {
-      const el = e.target as Element;
-      if (
-        el.closest("a,button,summary,select") &&
-        !el.closest(".ia-edit-pane") &&
-        !window.confirm(
-          t(
-            "Discard unsaved document changes?",
-            "Buang perubahan dokumen yang belum disimpan?",
-          ),
-        )
-      ) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
+    const confirmNav = async (e: Event) => {
+      const el=e.target as Element
+      const control=el.closest<HTMLElement>("a,button,summary,select")
+      if(!control||el.closest(".ia-edit-pane,.ams-panel"))return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      if(await askConfirm(t("Discard unsaved document changes?","Buang perubahan dokumen yang belum disimpan?")) && control.isConnected){
+        document.removeEventListener("click",confirmNav,true)
+        window.removeEventListener("beforeunload",leave)
+        setChanges({})
+        control.click()
       }
     };
     window.addEventListener("beforeunload", leave);

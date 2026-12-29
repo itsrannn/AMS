@@ -1,3 +1,4 @@
+import { askConfirm } from "../../app/interaction";
 import { useRef, useState } from "react";
 import { CalendarDays, Upload, Plus, Trash2 } from "lucide-react";
 import { startOfMonth, endOfMonth, parseISO, getDay } from "date-fns";
@@ -427,9 +428,9 @@ export function ExceptionDates() {
           <button
             aria-label={t("Delete date", "Hapus tanggal")}
             className="icon"
-            onClick={() => {
+            onClick={async () => {
               const k = kind === "holiday" ? "holidays" : "off";
-              if (confirm(t("Delete date?", "Hapus tanggal?")))
+              if ((await askConfirm(t("Delete date?", "Hapus tanggal?"))))
                 save({ ...p, [k]: p[k].filter((i) => i.date !== x.date) });
             }}
           >

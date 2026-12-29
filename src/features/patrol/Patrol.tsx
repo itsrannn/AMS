@@ -1,3 +1,4 @@
+import {Suggest} from "../../app/Suggest"
 import {DepartmentPicker} from "./DepartmentPicker"
 import {Dictation} from "./Dictation"
 import {useEffect,useRef,useState,type FormEvent} from "react"
@@ -166,7 +167,6 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  {(repo.cloud||error)&&<button disabled={busy} onClick={()=>attempt(x=>x+1)}><RefreshCw size={15}/>{t("Refresh","Muat ulang")}</button>}</div>
  {error&&<p role="alert" className="pt-alert">{warning}</p>}
  <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={e=>{void attach(Array.from(e.target.files??[]),"before");e.target.value=""}}/>
- <datalist id="pt-area">{Array.from(new Set(book.rounds.map(r=>r.area))).map(x=><option key={x}>{x}</option>)}</datalist>
  {draft?<form className="pt-card" onSubmit={submit}>
  <div className="pt-line"><h2>{draft.dept} · {draft.area}</h2><button type="button" disabled={busy} onClick={()=>ask(true)}>{t("Cancel","Batal")}</button></div>
  {discard&&<div className="pt-line"><strong>{t("Discard unsaved edits?","Buang perubahan yang belum disimpan?")}</strong><button type="button" onClick={()=>{edit(undefined);ask(false)}}>{t("Discard","Buang")}</button><button type="button" onClick={()=>ask(false)}>{t("Keep editing","Lanjut edit")}</button></div>}
@@ -206,7 +206,7 @@ function Desk({repo,store}:{repo:Repo,store:Store}){
  <form onSubmit={e=>{e.preventDefault();void save({id:crypto.randomUUID(),start:new Date().toISOString(),dept:dept.trim(),area:area.trim()})}}>
  {book.rounds.length>0&&<div className="pt-line"><small>{t("Use recent location","Pakai lokasi terakhir")}</small><button type="button" onClick={()=>{D(book.rounds[0].dept);A(book.rounds[0].area)}}>{book.rounds[0].dept} · {book.rounds[0].area}</button></div>}
 <div className="pt-grid"><DepartmentPicker rows={locations} value={dept} select={D}/>
- <label>{t("Area / machine","Area / mesin")}<input list="pt-area" required value={area} onChange={e=>A(e.target.value)}/></label></div>
+ <label>{t("Area / machine","Area / mesin")}<Suggest id="pt-area" required value={area} choose={A} options={Array.from(new Set(book.rounds.map(r=>r.area))).map(value=>({value}))}/></label></div>
  <button className="pt-primary" disabled={!snapshot||busy||!dept.trim()||!area.trim()}><Plus size={18}/>{t("Start patrol","Mulai patroli")}</button></form>}
  </div>
  <div className="pt-stats">{([[t("Overdue","Terlambat"),overdue,"late"],[t("Due today","Hari ini"),pending.filter(f=>f.due===now).length,"today"],[statuses.draft,pending.filter(f=>f.status==="draft").length,"draft"]] as const).map(([l,n,k])=><button key={k} onClick={()=>{choose(k);search("");move(1)}}><strong className={k==="late"&&n?"pt-alert":""}>{n}</strong>{l}</button>)}</div>
