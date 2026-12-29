@@ -278,9 +278,9 @@ export async function connectCloud(
       ).json();
       return result.map(({ data }: { data: ReadSpace }) => ({
         ...data,
-        features: data.features ?? ["documents"],
+        features: data.features ?? [],
         projects: [],
-        checked: [],
+        checked: data.checked??[],
         assessments: [],
       }));
     },

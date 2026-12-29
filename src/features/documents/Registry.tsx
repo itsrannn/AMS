@@ -38,7 +38,7 @@ async function writeExcel(docs: Doc[],w:Props["w"],message:string) {
   download(new Blob([await book.xlsx.writeBuffer()]), "Master-dokumen.xlsx");
 }
 
-export default function Registry({w,save,select}: Props) {
+export default function Registry({w,save,select,readOnly=false}: Props & {readOnly?:boolean}) {
   const {ui}=useAuditLanguage();
   const {t}=useApp();
   const [importing,toggle]=useState(false);
@@ -90,11 +90,11 @@ export default function Registry({w,save,select}: Props) {
   return <section className="dm-card studio-reg">
     <div className="dm-row">
       <h3>{ui("Master dokumen")} ({w.docs.length})</h3>
-      <button disabled={busy || !!draft} className="dm-primary" onClick={() => {report(""); edit({id:"",code:"",title:""});}}>{ui("+ Dokumen")}</button>
+      {!readOnly&&<><button disabled={busy || !!draft} className="dm-primary" onClick={() => {report(""); edit({id:"",code:"",title:""});}}>{ui("+ Dokumen")}</button>
       <button disabled={busy} onClick={()=>{report("");toggle(true)}}>{t("Import Excel","Impor Excel")}</button>
-      <button disabled={busy} onClick={()=>run(()=>writeExcel(w.docs,w,t("Check department ABBR in Master Data","Periksa ABBR departemen di Master Data")))}>{ui("Ekspor Excel")}</button>
+      <button disabled={busy} onClick={()=>run(()=>writeExcel(w.docs,w,t("Check department ABBR in Master Data","Periksa ABBR departemen di Master Data")))}>{ui("Ekspor Excel")}</button></>}
     </div>
-    {!!changes.size&&<div><button disabled={busy} onClick={()=>{report("");review(true)}}>{t("Fill missing departments","Isi departemen kosong")} ({changes.size})</button></div>}
+    {!readOnly&&!!changes.size&&<div><button disabled={busy} onClick={()=>{report("");review(true)}}>{t("Fill missing departments","Isi departemen kosong")} ({changes.size})</button></div>}
     {preview&&<Dialog busy={busy} title={t("Department preview","Pratinjau departemen")} close={()=>{review(false);report("")}}>
       <form onSubmit={e=>{e.preventDefault();void run(async()=>{
         await save({...w,docs:w.docs.map(d=>changes.has(d.id)?{...d,dept:changes.get(d.id)}:d)});
@@ -144,15 +144,15 @@ export default function Registry({w,save,select}: Props) {
       <select aria-label={t("Mapping status","Status pemetaan")} value={level} onChange={e=>{setLevel(e.target.value);show(50)}}><option value="all">{t("All mapping states","Semua status pemetaan")}</option>{Object.entries(labels).map(([k,l])=><option value={k} key={k}>{l}</option>)}</select>
       <small>{filtered.length} {ui("hasil")}</small>
     </div>
-    {!w.docs.length && <p>{ui("Tambahkan dokumen pertama atau impor daftar induk dari Excel.")}</p>}
+    {!w.docs.length && <p>{readOnly?t("No active documents","Tidak ada dokumen aktif"):ui("Tambahkan dokumen pertama atau impor daftar induk dari Excel.")}</p>}
     {!filtered.length&&w.docs.length>0&&<p>{t("No matching documents.","Dokumen tidak ditemukan.")}</p>}
     <div className="studio-records">
     {!!filtered.length&&<div className="studio-record studio-cols"><span>{t("Number","Nomor")}</span><span>{t("Document title","Judul dokumen")}</span><span>Dept.</span><span>Rev.</span><span>{t("Mapping","Pemetaan")}</span><span/></div>}
     {filtered.slice(0,limit).map(d => <div className="studio-record" key={d.id}>
       <button disabled={busy || !!draft} onClick={() => select(d.id)}>{d.code}</button>
       <span>{d.title}</span><span>{d.dept||"—"}</span><span><i>Rev. </i>{d.rev||"—"}</span><span data-map={state(d.id)}>{labels[state(d.id)]}</span><div>
-      {d.file && <button onClick={() => d.file && download(d.file,d.file.name)}>{ui("Unduh file")}</button>}
-      <button disabled={busy || !!draft} onClick={() => {report("");edit({...d,category:d.category||infer(d.code,w).category,dept:d.dept||infer(d.code,w).dept});}}>{ui("Edit")}</button>
+      {!readOnly&&d.file && <button onClick={() => d.file && download(d.file,d.file.name)}>{ui("Unduh file")}</button>}
+      {!readOnly&&<button disabled={busy || !!draft} onClick={() => {report("");edit({...d,category:d.category||infer(d.code,w).category,dept:d.dept||infer(d.code,w).dept});}}>{ui("Edit")}</button>}
     </div></div>)}
     </div>
     {filtered.length > limit && <button onClick={() => show(limit + 50)}>{ui("Tampilkan lagi")}</button>}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "../../app/context";
 import {
   companyKey,
@@ -6,11 +6,10 @@ import {
   type Member,
   type Access,
   type Feature,
-  type ReadSpace,
   type connectCloud,
 } from "./cloud";
 import { isSaving } from "./session";
-import VisualMapping from "../documents/VisualMapping";
+export { Viewer } from "./Viewer";
 import "../documents/documents.css";
 type Client = Awaited<ReturnType<typeof connectCloud>>;
 const labels = {
@@ -375,184 +374,5 @@ export function Sharing({ client: c }: { client: Client }) {
         </strong>
       )}
     </div>
-  );
-}
-export function Viewer({
-  client,
-  close,
-}: {
-  client: Client;
-  close: () => void;
-}) {
-  const { t } = useApp(),
-    modal = useRef<HTMLDialogElement>(null);
-  const [spaces, set] = useState<ReadSpace[]>(),
-    [index, pick] = useState(0),
-    [tab, show] = useState<Feature>(),
-    [query, search] = useState(""),
-    [focus, select] = useState(""),
-    [error, fail] = useState(false);
-  useEffect(() => {
-    let active = true,
-      loading = false;
-    const dialog = modal.current!;
-    dialog.showModal();
-    async function refresh() {
-      if (loading) return;
-      loading = true;
-      try {
-        const result = await client.view();
-        if (active) {
-          set(result);
-          fail(false);
-        }
-      } catch {
-        if (active) {
-          set(undefined);
-          fail(true);
-        }
-      } finally {
-        loading = false;
-      }
-    }
-    void refresh();
-    const timer = setInterval(refresh, 30000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-      dialog.close();
-    };
-  }, [client]);
-  function exit() {
-    void client.logout();
-    close();
-  }
-  const w = spaces?.[index] || spaces?.[0],
-    key = tab && w?.features.includes(tab) ? tab : w?.features[0];
-  const heads = {
-    tracker: ["Document", "Rev", "Status", "Update", "Target"],
-    audit: ["Program", "Status"],
-    una: ["Scheme", "Audit", "Start", "End", "Status", "Blackout"],
-    patrol: ["Date", "Dept", "Area", "Findings"],
-  };
-  return (
-    <dialog ref={modal} className="ws-view" onCancel={exit}>
-      <div className="dm ws-stack">
-        <div className="ws-line">
-          <h2>AMS · Viewer</h2>
-          <button onClick={exit}>{t("Sign out", "Keluar")}</button>
-        </div>
-        {w && key ? (
-          <>
-            <select
-              aria-label="Workspace"
-              value={w.id}
-              onChange={(e) => {
-                pick(e.target.selectedIndex);
-                show(undefined);
-                select("");
-                search("");
-              }}
-            >
-              {spaces?.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            <div className="ws-line">
-              {w.features.map((k) => (
-                <button
-                  key={k}
-                  className={key === k ? "primary" : ""}
-                  onClick={() => {
-                    show(k);
-                    search("");
-                    select("");
-                  }}
-                >
-                  {labels[k]}
-                </button>
-              ))}
-            </div>
-            <input
-              type="search"
-              aria-label="Search"
-              placeholder={t("Search", "Cari")}
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            {key === "documents" ? (
-              <>
-                <div style={{ maxHeight: 230, overflow: "auto" }}>
-                  {w.docs
-                    .filter((d) =>
-                      (d.code + " " + d.title)
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((d) => (
-                      <div key={d.id}>
-                        <button onClick={() => select(d.id)}>
-                          {d.code} · {d.title}
-                        </button>
-                      </div>
-                    ))}
-                </div>
-                {focus && w.docs.some((d) => d.id === focus) && (
-                  <VisualMapping
-                    key={w.id}
-                    w={w}
-                    focus={focus}
-                    onFocus={select}
-                  />
-                )}
-              </>
-            ) : w[key]?.length ? (
-              <div style={{ overflow: "auto" }}>
-                <table>
-                  <thead>
-                    <tr>
-                      {heads[key].map((h) => (
-                        <th key={h}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {w[key]
-                      ?.filter((row) =>
-                        row
-                          .join(" ")
-                          .toLowerCase()
-                          .includes(query.toLowerCase()),
-                      )
-                      .map((row, i) => (
-                        <tr key={i}>
-                          {row.map((v, j) => (
-                            <td key={j}>{v || "—"}</td>
-                          ))}
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>{t("No published records yet", "Belum ada data dibagikan")}</p>
-            )}
-          </>
-        ) : (
-          <p>
-            {error
-              ? t("Access unavailable", "Akses tidak tersedia")
-              : spaces
-                ? t(
-                    "No features assigned. Contact the owner.",
-                    "Belum ada akses fitur. Hubungi owner.",
-                  )
-                : "…"}
-          </p>
-        )}
-      </div>
-    </dialog>
   );
 }
