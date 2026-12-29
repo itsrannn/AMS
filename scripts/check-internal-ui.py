@@ -62,7 +62,7 @@ try:
         expect(page.locator("input[type=password]")).to_have_count(0)
         page.get_by_role("button",name="Arsip audit",exact=True).click()
         expect(page.get_by_text("Audit internal simulasi · v1")).to_be_visible()
-        page.get_by_role("button",name="Pengaturan modul",exact=True).click()
+        page.get_by_role("button",name="Pengaturan workspace",exact=True).click()
         with page.expect_download() as backup:
             page.get_by_role("button",name="Unduh cadangan simulasi").click()
         backup_path=Path(tmp)/"backup.json"
@@ -196,7 +196,7 @@ try:
             if "/ams_access" in req.url:
                 return route.fulfill(json=[{"role":role}])
             if "/ams_viewer" in req.url:
-                return route.fulfill(json=[{"data":{"docs":[{"id":"d","code":"WI-SAMPLE-001","title":"Demo"}],"links":[]}}])
+                return route.fulfill(json=[{"data":{"id":"primary","name":"PT A","features":["documents"],"docs":[{"id":"d","code":"WI-SAMPLE-001","title":"Demo"}],"links":[]}}])
             if "/ams_live" in req.url:
                 if req.method=="POST":
                     remote.append(dict(req.post_data_json, revision=1))
@@ -221,6 +221,16 @@ try:
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
         assert remote[0]["revision"]==2
         page.goto("http://localhost:4192/AMS-staging/#/documents/changes")
+        page.get_by_role("button",name="Track document").click()
+        manual=page.locator(".pt form.ws-panel")
+        manual.get_by_role("searchbox").fill("FR-CLOUD")
+        manual.get_by_role("button",name="FR-CLOUD-001 · Cloud sample").click()
+        manual.locator('input[name="revision"]').fill("02")
+        manual.locator('input[name="pic"]').fill("Demo")
+        manual.locator('textarea[name="progress"]').fill("Awaiting approval")
+        manual.get_by_role("button",name="Save request").click()
+        expect(page.get_by_text("Awaiting approval",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Import Excel").click()
         expect(page.locator(".pt input[type=file]")).to_be_visible()
         page.goto("http://localhost:4192/AMS-staging/#/patrol")
         patrol=page.locator(".pt")
@@ -238,7 +248,15 @@ try:
         patrol.get_by_role("button",name="Save draft",exact=True).click()
         expect(patrol.locator(".pt-edit")).to_have_count(1)
         expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
-        assert len(objects)==3 and remote[0]["revision"]==2
+        assert len(objects)==3 and remote[0]["revision"]==3
+        patrol.get_by_role("button",name="History",exact=True).click()
+        patrol.get_by_role("button",name="Delete",exact=True).click()
+        patrol.get_by_role("button",name="Move to trash").click()
+        expect(patrol.get_by_text("No patrols yet.")).to_be_visible()
+        patrol.locator(".round-cards summary").click()
+        patrol.get_by_role("button",name="Restore",exact=True).click()
+        expect(patrol.locator(".round-open")).to_have_count(1)
+        expect(patrol.get_by_text("Synced",exact=True)).to_be_visible()
         page.goto("http://localhost:4192/AMS-staging/#/documents")
         page.reload()
         expect(dm.get_by_role("button",name="FR-CLOUD-001",exact=True)).to_be_visible()
@@ -255,6 +273,7 @@ try:
         page.get_by_role("button",name="Sign in",exact=True).click()
         expect(page.locator(".pt")).to_have_count(0)
         viewer=page.get_by_role("dialog")
+        expect(viewer.get_by_role("button",name="UNA Planning")).to_have_count(0)
         viewer.get_by_role("button",name="WI-SAMPLE-001 · Demo").click()
         expect(viewer.locator('[data-node="WI-SAMPLE-001"]')).to_be_visible()
         expect(viewer.get_by_role("button",name="Manage relationships")).to_have_count(0)
