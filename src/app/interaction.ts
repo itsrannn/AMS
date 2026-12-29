@@ -92,7 +92,7 @@ export const askText = (message: string) => question(message, true);
 function picker(s: HTMLSelectElement, initial = "") {
   if (
     !s.isConnected ||
-    s.disabled ||
+    s.matches(":disabled") ||
     s.multiple ||
     s.size > 1 ||
     document.querySelector(".ams-picker[open]")
@@ -111,6 +111,10 @@ function picker(s: HTMLSelectElement, initial = "") {
     list = element("div"),
     hint = element("small");
   search.type = "search";
+  search.setAttribute("role","combobox");
+  search.setAttribute("aria-expanded","true");
+  search.setAttribute("aria-controls","ams-listbox");
+  list.id="ams-listbox";
   search.placeholder = id()
     ? "Cari kode atau nama…"
     : "Search by code or name…";
@@ -130,7 +134,7 @@ function picker(s: HTMLSelectElement, initial = "") {
     d.close();
     if (
       !s.isConnected ||
-      s.disabled ||
+      s.matches(":disabled") ||
       o.index < 0 ||
       s.options[o.index] !== o ||
       o.disabled
@@ -144,6 +148,7 @@ function picker(s: HTMLSelectElement, initial = "") {
   }
   function paint() {
     list.replaceChildren();
+    search.removeAttribute("aria-activedescendant");
     const start = Math.floor(cursor / 80) * 80;
     if (start > 0) {
       const back = element("button", id() ? "Sebelumnya" : "Previous results");
@@ -237,7 +242,7 @@ export function installControls() {
   );
   document.addEventListener("click", (e) => {
     const s = target(e);
-    if (s) {
+    if (s && !e.defaultPrevented) {
       e.preventDefault();
       picker(s);
     }

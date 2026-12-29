@@ -26,7 +26,7 @@ export function Modal({
     return () => el?.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog ref={ref} onCancel={(event)=>{event.preventDefault();close()}} aria-label={title}>
       <div className="modal-head">
         <h2>{title}</h2>
         <button
